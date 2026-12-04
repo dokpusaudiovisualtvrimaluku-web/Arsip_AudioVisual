@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class PromoActivityLog extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'user_name',
+        'user_role',
+        'action',
+        'target_type',
+        'target_label',
+        'details',
+        'ip_address',
+    ];
+
+    public function toFrontendArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'user_name' => $this->user_name,
+            'user_role' => $this->user_role,
+            'action' => $this->action,
+            'target_type' => $this->target_type,
+            'target_label' => $this->target_label,
+            'details' => $this->details,
+            'created_at' => $this->created_at?->format('Y-m-d H:i'),
+        ];
+    }
+}

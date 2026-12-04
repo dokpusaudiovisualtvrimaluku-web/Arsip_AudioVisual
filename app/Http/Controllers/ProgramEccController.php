@@ -1,0 +1,680 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\BroadcastProgram;
+use App\Models\ProgramDocument;
+use App\Models\ProgramEvaluation;
+use App\Models\ProgramSchedule;
+use App\Models\User;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+
+class ProgramEccController extends Controller
+{
+    public function index(): View
+    {
+        $isAuthenticated = Auth::check();
+        $payload = $isAuthenticated ? $this->buildPayload(Auth::user()) : $this->emptyPayload();
+
+        return view('program.index', [
+            'isAuthenticated' => $isAuthenticated,
+            'initialData' => $payload,
+            'rolesList' => User::ROLES,
+            'stagesList' => BroadcastProgram::STAGES,
+            'categoriesList' => BroadcastProgram::CATEGORIES,
+            'formatsList' => BroadcastProgram::FORMATS,
+            'docCategoriesList' => ProgramDocument::CATEGORIES,
+            'slotTypesList' => ProgramSchedule::SLOT_TYPES,
+        ]);
+    }
+
+    public function login(Request $request): JsonResponse
+    {
+        $credentials = $request->validate([
+            'username' => ['required', 'string'],
+            'password' => ['required', 'string'],
+        ]);
+
+        if (! Auth::attempt($credentials, true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Username atau kata sandi tidak valid!',
+            ], 401);
+        }
+
+        $request->session()->regenerate();
+        $user = Auth::user();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Selamat datang, ' . $user->name . ' (' . $user->role_label . ').',
+            'csrf_token' => csrf_token(),
+            'data' => $this->buildPayload($user),
+        ]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Sesi Executive Command Center diakhiri.',
+            'csrf_token' => csrf_token(),
+        ]);
+    }
+
+    public function bootstrap(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => $this->buildPayload(Auth::user()),
+        ]);
+    }
+
+    public function storeProgram(Request $request): JsonResponse
+    {
+        if (! Auth::user()->canProgramAction('manage_planning')) {
+            return $this->forbiddenResponse('Hak akses jabatan Anda tidak diizinkan menambah data program.');
+        }
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'category' => ['required', Rule::in(BroadcastProgram::CATEGORIES)],
+            'format_type' => ['required', Rule::in(BroadcastProgram::FORMATS)],
+            'stage' => ['nullable', Rule::in(array_keys(BroadcastProgram::STAGES))],
+            'priority' => ['nullable', Rule::in(BroadcastProgram::PRIORITIES)],
+            'progress' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'producer_name' => ['required', 'string', 'max:120'],
+            'editor_name' => ['nullable', 'string', 'max:120'],
+            'team_lead_name' => ['nullable', 'string', 'max:120'],
+            'studio_location' => ['nullable', 'string', 'max:180'],
+            'duration_minutes' => ['nullable', 'integer', 'min:5', 'max:480'],
+            'target_air_date' => ['nullable', 'date'],
+            'production_date' => ['nullable', 'date'],
+            'qc_status' => ['nullable', Rule::in(BroadcastProgram::QC_STATUSES)],
+            'qc_notes' => ['nullable', 'string', 'max:2000'],
+            'concept_notes' => ['nullable', 'string', 'max:3000'],
+            'crew_notes' => ['nullable', 'string', 'max:2000'],
+            'budget_estimate' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        $stage = $validated['stage'] ?? 'perencanaan';
+        $defaultProgress = match ($stage) {
+            'perencanaan' => 15,
+            'pra_produksi' => 35,
+            'produksi' => 60,
+            'pasca_produksi' => 80,
+            'siap_tayang' => 95,
+            'tayang' => 100,
+            default => 15,
+        };
+
+        $program = BroadcastProgram::create([
+            'code' => $this->generateProgramCode(),
+            'title' => $validated['title'],
+            'category' => $validated['category'],
+            'format_type' => $validated['format_type'],
+            'stage' => $stage,
+            'priority' => $validated['priority'] ?? 'normal',
+            'progress' => $validated['progress'] ?? $defaultProgress,
+            'producer_name' => $validated['producer_name'],
+            'editor_name' => $validated['editor_name'] ?? null,
+            'team_lead_name' => $validated['team_lead_name'] ?? 'Siti Rahma Pelupessy',
+            'studio_location' => $validated['studio_location'] ?? 'Studio 1 TVRI Maluku',
+            'duration_minutes' => $validated['duration_minutes'] ?? 60,
+            'target_air_date' => $validated['target_air_date'] ?? null,
+            'production_date' => $validated['production_date'] ?? null,
+            'qc_status' => $validated['qc_status'] ?? 'menunggu',
+            'qc_notes' => $validated['qc_notes'] ?? null,
+            'concept_notes' => $validated['concept_notes'] ?? null,
+            'crew_notes' => $validated['crew_notes'] ?? null,
+            'budget_estimate' => $validated['budget_estimate'] ?? 0,
+            'created_by' => Auth::id(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Program "' . $program->title . '" berhasil disimpan.',
+            'program' => $program->loadCount(['schedules', 'documents', 'evaluations'])->toFrontendArray(),
+            'analytics' => $this->buildAnalytics(),
+        ], 201);
+    }
+
+    public function updateProgram(Request $request, BroadcastProgram $program): JsonResponse
+    {
+        $user = Auth::user();
+        $isQcOnly = $request->boolean('qc_update_only');
+
+        if ($isQcOnly) {
+            if (! $user->canProgramAction('manage_qc')) {
+                return $this->forbiddenResponse('Hanya Editor, Ketua Tim, Kabid Program, atau Super Admin yang dapat memperbarui QC.');
+            }
+        } elseif (! $user->canProgramAction('manage_planning') && ! $user->canProgramAction('manage_production') && ! $user->canProgramAction('manage_qc')) {
+            return $this->forbiddenResponse('Hak akses jabatan Anda tidak diizinkan mengubah data program.');
+        }
+
+        $validated = $request->validate([
+            'title' => ['sometimes', 'required', 'string', 'max:255'],
+            'category' => ['sometimes', 'required', Rule::in(BroadcastProgram::CATEGORIES)],
+            'format_type' => ['sometimes', 'required', Rule::in(BroadcastProgram::FORMATS)],
+            'stage' => ['sometimes', 'required', Rule::in(array_keys(BroadcastProgram::STAGES))],
+            'priority' => ['sometimes', 'required', Rule::in(BroadcastProgram::PRIORITIES)],
+            'progress' => ['sometimes', 'integer', 'min:0', 'max:100'],
+            'producer_name' => ['sometimes', 'required', 'string', 'max:120'],
+            'editor_name' => ['nullable', 'string', 'max:120'],
+            'team_lead_name' => ['nullable', 'string', 'max:120'],
+            'studio_location' => ['nullable', 'string', 'max:180'],
+            'duration_minutes' => ['sometimes', 'integer', 'min:5', 'max:480'],
+            'target_air_date' => ['nullable', 'date'],
+            'production_date' => ['nullable', 'date'],
+            'qc_status' => ['sometimes', Rule::in(BroadcastProgram::QC_STATUSES)],
+            'qc_notes' => ['nullable', 'string', 'max:2000'],
+            'concept_notes' => ['nullable', 'string', 'max:3000'],
+            'crew_notes' => ['nullable', 'string', 'max:2000'],
+            'budget_estimate' => ['sometimes', 'integer', 'min:0'],
+        ]);
+
+        if (isset($validated['qc_status']) && $validated['qc_status'] === 'lulus' && ! isset($validated['stage']) && $program->stage === 'pasca_produksi') {
+            $validated['stage'] = 'siap_tayang';
+            $validated['progress'] = max($program->progress, 95);
+        }
+
+        $program->update($validated);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data program "' . $program->title . '" berhasil diperbarui.',
+            'program' => $program->fresh()->loadCount(['schedules', 'documents', 'evaluations'])->toFrontendArray(),
+            'analytics' => $this->buildAnalytics(),
+        ]);
+    }
+
+    public function destroyProgram(BroadcastProgram $program): JsonResponse
+    {
+        if (! Auth::user()->canProgramAction('delete_records')) {
+            return $this->forbiddenResponse('Hanya Ketua Tim, Kabid Program, atau Super Admin yang dapat menghapus program.');
+        }
+
+        $title = $program->title;
+        $program->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Program "' . $title . '" berhasil dihapus.',
+            'analytics' => $this->buildAnalytics(),
+        ]);
+    }
+
+    public function storeSchedule(Request $request): JsonResponse
+    {
+        if (! Auth::user()->canProgramAction('manage_schedule')) {
+            return $this->forbiddenResponse('Hanya Operator Penayangan, Ketua Tim, Kabid Program, atau Super Admin yang dapat mengatur jadwal.');
+        }
+
+        $validated = $request->validate([
+            'broadcast_program_id' => ['nullable', 'exists:broadcast_programs,id'],
+            'program_title' => ['required_without:broadcast_program_id', 'nullable', 'string', 'max:255'],
+            'air_date' => ['required', 'date'],
+            'start_time' => ['required', 'string', 'max:10'],
+            'end_time' => ['required', 'string', 'max:10'],
+            'channel' => ['required', 'string', 'max:80'],
+            'slot_type' => ['required', Rule::in(ProgramSchedule::SLOT_TYPES)],
+            'operator_name' => ['required', 'string', 'max:120'],
+            'status' => ['required', Rule::in(array_keys(ProgramSchedule::STATUSES))],
+            'link' => ['nullable', 'url', 'max:2048'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        [$program, $wasCreated] = $this->resolveScheduleProgram($validated);
+
+        $schedule = ProgramSchedule::create([
+            'broadcast_program_id' => $program->id,
+            'air_date' => $validated['air_date'],
+            'start_time' => $validated['start_time'],
+            'end_time' => $validated['end_time'],
+            'channel' => $validated['channel'],
+            'slot_type' => $validated['slot_type'],
+            'operator_name' => $validated['operator_name'],
+            'status' => $validated['status'],
+            'link' => $validated['link'] ?? null,
+            'notes' => $validated['notes'] ?? null,
+        ]);
+        $schedule->load('program');
+
+        if ($validated['status'] === 'selesai' && $schedule->program) {
+            $schedule->program->update(['stage' => 'tayang', 'progress' => 100]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Jadwal penayangan berhasil ditambahkan.',
+            'schedule' => $schedule->toFrontendArray(),
+            'created_program' => $wasCreated ? $program->fresh()->loadCount(['schedules', 'documents', 'evaluations'])->toFrontendArray() : null,
+            'analytics' => $this->buildAnalytics(),
+        ], 201);
+    }
+
+    public function updateSchedule(Request $request, ProgramSchedule $schedule): JsonResponse
+    {
+        if (! Auth::user()->canProgramAction('manage_schedule')) {
+            return $this->forbiddenResponse('Hak akses jabatan Anda tidak diizinkan mengubah jadwal penayangan.');
+        }
+
+        $validated = $request->validate([
+            'broadcast_program_id' => ['nullable', 'exists:broadcast_programs,id'],
+            'program_title' => ['nullable', 'string', 'max:255'],
+            'air_date' => ['sometimes', 'date'],
+            'start_time' => ['sometimes', 'string', 'max:10'],
+            'end_time' => ['sometimes', 'string', 'max:10'],
+            'channel' => ['sometimes', 'string', 'max:80'],
+            'slot_type' => ['sometimes', Rule::in(ProgramSchedule::SLOT_TYPES)],
+            'operator_name' => ['sometimes', 'string', 'max:120'],
+            'status' => ['sometimes', Rule::in(array_keys(ProgramSchedule::STATUSES))],
+            'link' => ['nullable', 'url', 'max:2048'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $createdProgram = null;
+        if (! empty($validated['broadcast_program_id']) || ! empty($validated['program_title'])) {
+            [$program, $wasCreated] = $this->resolveScheduleProgram($validated);
+            $validated['broadcast_program_id'] = $program->id;
+            if ($wasCreated) {
+                $createdProgram = $program->fresh()->loadCount(['schedules', 'documents', 'evaluations'])->toFrontendArray();
+            }
+        }
+        unset($validated['program_title']);
+
+        $schedule->update($validated);
+        $schedule->load('program');
+
+        if (($validated['status'] ?? null) === 'selesai' && $schedule->program) {
+            $schedule->program->update(['stage' => 'tayang', 'progress' => 100]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Jadwal penayangan berhasil diperbarui.',
+            'schedule' => $schedule->fresh()->load('program')->toFrontendArray(),
+            'created_program' => $createdProgram,
+            'analytics' => $this->buildAnalytics(),
+        ]);
+    }
+
+    public function destroySchedule(ProgramSchedule $schedule): JsonResponse
+    {
+        if (! Auth::user()->canProgramAction('manage_schedule') && ! Auth::user()->canProgramAction('delete_records')) {
+            return $this->forbiddenResponse('Hak akses jabatan Anda tidak diizinkan menghapus jadwal.');
+        }
+
+        $schedule->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Jadwal penayangan berhasil dihapus.',
+            'analytics' => $this->buildAnalytics(),
+        ]);
+    }
+
+    public function storeEvaluation(Request $request): JsonResponse
+    {
+        if (! Auth::user()->canProgramAction('manage_evaluation')) {
+            return $this->forbiddenResponse('Hanya Kepala Bidang Program, Ketua Tim Program, atau Super Admin yang dapat menginput evaluasi.');
+        }
+
+        $validated = $request->validate([
+            'broadcast_program_id' => ['required', 'exists:broadcast_programs,id'],
+            'evaluated_at' => ['required', 'date'],
+            'evaluator_name' => ['required', 'string', 'max:120'],
+            'content_score' => ['required', 'integer', 'min:0', 'max:100'],
+            'technical_score' => ['required', 'integer', 'min:0', 'max:100'],
+            'audience_reach' => ['nullable', 'integer', 'min:0'],
+            'rating_share' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'summary' => ['required', 'string', 'max:3000'],
+            'recommendation' => ['nullable', 'string', 'max:2000'],
+            'status' => ['required', Rule::in(ProgramEvaluation::STATUSES)],
+        ]);
+
+        $evaluation = ProgramEvaluation::create([
+            'broadcast_program_id' => $validated['broadcast_program_id'],
+            'evaluated_at' => $validated['evaluated_at'],
+            'evaluator_name' => $validated['evaluator_name'],
+            'content_score' => $validated['content_score'],
+            'technical_score' => $validated['technical_score'],
+            'audience_reach' => $validated['audience_reach'] ?? 0,
+            'rating_share' => $validated['rating_share'] ?? 0,
+            'summary' => $validated['summary'],
+            'recommendation' => $validated['recommendation'] ?? null,
+            'status' => $validated['status'],
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Evaluasi program berhasil disimpan.',
+            'evaluation' => $evaluation->load('program')->toFrontendArray(),
+            'analytics' => $this->buildAnalytics(),
+        ], 201);
+    }
+
+    public function destroyEvaluation(ProgramEvaluation $evaluation): JsonResponse
+    {
+        if (! Auth::user()->canProgramAction('delete_records')) {
+            return $this->forbiddenResponse('Hak akses jabatan Anda tidak diizinkan menghapus evaluasi.');
+        }
+
+        $evaluation->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data evaluasi berhasil dihapus.',
+            'analytics' => $this->buildAnalytics(),
+        ]);
+    }
+
+    public function storeDocument(Request $request): JsonResponse
+    {
+        if (! Auth::user()->canProgramAction('upload_document')) {
+            return $this->forbiddenResponse('Hak akses jabatan Anda tidak diizinkan mengunggah dokumen.');
+        }
+
+        $validated = $request->validate([
+            'broadcast_program_id' => ['nullable', 'exists:broadcast_programs,id'],
+            'title' => ['required', 'string', 'max:255'],
+            'doc_type' => ['required', Rule::in(ProgramDocument::DOC_TYPES)],
+            'category' => ['required', Rule::in(ProgramDocument::CATEGORIES)],
+            'external_url' => ['nullable', 'url', 'max:2048'],
+            'file' => ['nullable', 'file', 'max:51200'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        if (! $request->hasFile('file') && empty($validated['external_url'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Harap unggah file (foto/video/dokumen) atau masukkan tautan dokumen.',
+            ], 422);
+        }
+
+        $filePath = null;
+        $fileName = null;
+        $fileSize = 0;
+        $mimeType = null;
+
+        if ($request->hasFile('file')) {
+            $uploaded = $request->file('file');
+            $storedPath = $uploaded->store('program-documents', 'public');
+            $filePath = '/storage/' . $storedPath;
+            $fileName = $uploaded->getClientOriginalName();
+            $fileSize = $uploaded->getSize() ?: 0;
+            $mimeType = $uploaded->getMimeType();
+        } else {
+            $fileName = basename(parse_url($validated['external_url'], PHP_URL_PATH) ?: 'tautan-dokumen');
+        }
+
+        $user = Auth::user();
+        $document = ProgramDocument::create([
+            'broadcast_program_id' => $validated['broadcast_program_id'] ?? null,
+            'title' => $validated['title'],
+            'doc_type' => $validated['doc_type'],
+            'category' => $validated['category'],
+            'file_path' => $filePath,
+            'external_url' => $validated['external_url'] ?? null,
+            'file_name' => $fileName,
+            'file_size' => $fileSize,
+            'mime_type' => $mimeType,
+            'uploaded_by' => $user->id,
+            'uploader_name' => $user->name,
+            'notes' => $validated['notes'] ?? null,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Dokumen / media "' . $document->title . '" berhasil diunggah.',
+            'document' => $document->load('program')->toFrontendArray(),
+            'analytics' => $this->buildAnalytics(),
+        ], 201);
+    }
+
+    public function destroyDocument(ProgramDocument $document): JsonResponse
+    {
+        $user = Auth::user();
+        if (! $user->canProgramAction('delete_records') && $document->uploaded_by !== $user->id) {
+            return $this->forbiddenResponse('Anda tidak memiliki izin untuk menghapus dokumen ini.');
+        }
+
+        if ($document->file_path && str_starts_with($document->file_path, '/storage/program-documents/')) {
+            $relative = ltrim(substr($document->file_path, strlen('/storage/')), '/');
+            Storage::disk('public')->delete($relative);
+        }
+
+        $document->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Dokumen berhasil dihapus dari arsip program.',
+            'analytics' => $this->buildAnalytics(),
+        ]);
+    }
+
+    public function exportPdfReport(Request $request): View
+    {
+        $stageFilter = $request->query('stage', 'all');
+        $categoryFilter = $request->query('category', 'all');
+
+        $query = BroadcastProgram::query()
+            ->withCount(['schedules', 'documents', 'evaluations'])
+            ->latest('id');
+
+        if ($stageFilter !== 'all' && array_key_exists($stageFilter, BroadcastProgram::STAGES)) {
+            $query->where('stage', $stageFilter);
+        }
+
+        if ($categoryFilter !== 'all' && in_array($categoryFilter, BroadcastProgram::CATEGORIES, true)) {
+            $query->where('category', $categoryFilter);
+        }
+
+        $programs = $query->get();
+        $schedules = ProgramSchedule::query()->with('program')->orderBy('air_date')->orderBy('start_time')->get();
+        $evaluations = ProgramEvaluation::query()->with('program')->latest('evaluated_at')->get();
+        $documents = ProgramDocument::query()->with('program')->latest('id')->get();
+
+        return view('program.report-pdf', [
+            'generatedAt' => now()->format('d F Y, H:i') . ' WIT',
+            'generatedBy' => Auth::user()?->name ?? 'Admin TVRI Maluku',
+            'generatedRole' => Auth::user()?->role_label ?? 'Super Admin',
+            'stageFilter' => $stageFilter,
+            'categoryFilter' => $categoryFilter,
+            'analytics' => $this->buildAnalytics(),
+            'programs' => $programs,
+            'schedules' => $schedules,
+            'evaluations' => $evaluations,
+            'documents' => $documents,
+            'stagesList' => BroadcastProgram::STAGES,
+        ]);
+    }
+
+    private function buildPayload(User $user): array
+    {
+        $programs = BroadcastProgram::query()
+            ->withCount(['schedules', 'documents', 'evaluations'])
+            ->latest('id')
+            ->get()
+            ->map
+            ->toFrontendArray()
+            ->values();
+
+        $schedules = ProgramSchedule::query()
+            ->with('program')
+            ->orderBy('air_date')
+            ->orderBy('start_time')
+            ->get()
+            ->map
+            ->toFrontendArray()
+            ->values();
+
+        $evaluations = ProgramEvaluation::query()
+            ->with('program')
+            ->latest('evaluated_at')
+            ->get()
+            ->map
+            ->toFrontendArray()
+            ->values();
+
+        $documents = ProgramDocument::query()
+            ->with('program')
+            ->latest('id')
+            ->get()
+            ->map
+            ->toFrontendArray()
+            ->values();
+
+        return [
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'role' => $user->role ?: 'super_admin',
+                'role_label' => $user->role_label,
+                'permissions' => $user->programPermissions(),
+            ],
+            'programs' => $programs,
+            'schedules' => $schedules,
+            'evaluations' => $evaluations,
+            'documents' => $documents,
+            'analytics' => $this->buildAnalytics(),
+        ];
+    }
+
+    private function emptyPayload(): array
+    {
+        return [
+            'user' => null,
+            'programs' => [],
+            'schedules' => [],
+            'evaluations' => [],
+            'documents' => [],
+            'analytics' => [
+                'total_programs' => 0,
+                'in_production' => 0,
+                'qc_passed' => 0,
+                'aired_count' => 0,
+                'avg_progress' => 0,
+                'avg_evaluation_score' => 0,
+                'total_reach' => 0,
+                'total_documents' => 0,
+                'total_storage_bytes' => 0,
+                'stage_counts' => [],
+                'category_counts' => [],
+                'doc_type_counts' => [],
+            ],
+        ];
+    }
+
+    private function buildAnalytics(): array
+    {
+        $programs = BroadcastProgram::query()->get();
+        $evaluations = ProgramEvaluation::query()->get();
+        $documents = ProgramDocument::query()->get();
+
+        $stageCounts = [];
+        foreach (array_keys(BroadcastProgram::STAGES) as $stageKey) {
+            $stageCounts[$stageKey] = $programs->where('stage', $stageKey)->count();
+        }
+
+        $categoryCounts = [];
+        foreach (BroadcastProgram::CATEGORIES as $cat) {
+            $categoryCounts[$cat] = $programs->where('category', $cat)->count();
+        }
+
+        $docTypeCounts = [];
+        foreach (ProgramDocument::DOC_TYPES as $type) {
+            $docTypeCounts[$type] = $documents->where('doc_type', $type)->count();
+        }
+
+        $avgEval = $evaluations->count() > 0
+            ? round($evaluations->avg(fn (ProgramEvaluation $e) => ($e->content_score + $e->technical_score) / 2), 1)
+            : 0;
+
+        return [
+            'total_programs' => $programs->count(),
+            'in_production' => $programs->whereIn('stage', ['pra_produksi', 'produksi', 'pasca_produksi'])->count(),
+            'qc_passed' => $programs->where('qc_status', 'lulus')->count(),
+            'aired_count' => $programs->where('stage', 'tayang')->count(),
+            'avg_progress' => $programs->count() > 0 ? round($programs->avg('progress')) : 0,
+            'avg_evaluation_score' => $avgEval,
+            'total_reach' => (int) $evaluations->sum('audience_reach'),
+            'total_documents' => $documents->count(),
+            'total_storage_bytes' => (int) $documents->sum('file_size'),
+            'stage_counts' => $stageCounts,
+            'category_counts' => $categoryCounts,
+            'doc_type_counts' => $docTypeCounts,
+        ];
+    }
+
+    private function resolveScheduleProgram(array $validated): array
+    {
+        if (! empty($validated['broadcast_program_id'])) {
+            return [BroadcastProgram::findOrFail($validated['broadcast_program_id']), false];
+        }
+
+        $rawTitle = trim((string) ($validated['program_title'] ?? ''));
+
+        if (preg_match('/^\[([^\]]+)\]\s*(.*)$/', $rawTitle, $m)) {
+            $byCode = BroadcastProgram::where('code', trim($m[1]))->first();
+            if ($byCode) {
+                return [$byCode, false];
+            }
+            $rawTitle = trim($m[2]) !== '' ? trim($m[2]) : $rawTitle;
+        }
+
+        $existing = BroadcastProgram::whereRaw('LOWER(title) = ?', [mb_strtolower($rawTitle)])->first();
+        if ($existing) {
+            return [$existing, false];
+        }
+
+        $newProgram = BroadcastProgram::create([
+            'code' => $this->generateProgramCode(),
+            'title' => $rawTitle,
+            'category' => 'Full Tayangan',
+            'format_type' => 'Live',
+            'stage' => ($validated['status'] ?? '') === 'selesai' ? 'tayang' : 'siap_tayang',
+            'priority' => 'normal',
+            'progress' => ($validated['status'] ?? '') === 'selesai' ? 100 : 95,
+            'producer_name' => Auth::user()?->name ?? 'Tim Program TVRI Maluku',
+            'studio_location' => 'Studio TVRI Maluku',
+            'duration_minutes' => 60,
+            'target_air_date' => $validated['air_date'] ?? now()->format('Y-m-d'),
+            'qc_status' => 'lulus',
+            'created_by' => Auth::id(),
+        ]);
+
+        return [$newProgram, true];
+    }
+
+    private function generateProgramCode(): string
+    {
+        $year = now()->format('Y');
+        $counter = BroadcastProgram::query()->count() + 1;
+
+        do {
+            $code = sprintf('PRG-%s-%03d', $year, $counter);
+            $counter++;
+        } while (BroadcastProgram::query()->where('code', $code)->exists());
+
+        return $code;
+    }
+
+    private function forbiddenResponse(string $message): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => $message,
+        ], 403);
+    }
+}

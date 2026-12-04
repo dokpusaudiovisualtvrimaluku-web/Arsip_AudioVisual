@@ -1,0 +1,672 @@
+{{-- 7. EVALUASI PROGRAM --}}
+<section id="mod-evaluasi" class="ecc-module hidden space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                    <h3 class="text-base font-bold text-white"><i class="fas fa-award text-amber-400 mr-2"></i>Evaluasi Hasil Penayangan</h3>
+                    <p class="text-xs text-blue-300/80 mt-0.5">Penilaian kualitas konten, standar teknis, jangkauan pemirsa, dan rekomendasi perbaikan.</p>
+                </div>
+                <button data-perm="manage_evaluation" onclick="openEvaluationModal()" class="bg-cyan-500 hover:bg-cyan-400 text-[#051229] font-bold text-xs px-4 py-2 rounded-lg transition-all shadow-md flex items-center gap-2 self-start">
+                    <i class="fas fa-plus"></i> Input Evaluasi
+                </button>
+            </div>
+            <div id="evaluations-list" class="space-y-3"></div>
+        </div>
+
+        <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-1"><i class="fas fa-chart-bar text-cyan-400 mr-2"></i>Grafik Skor Evaluasi</h3>
+            <p class="text-xs text-blue-300/80 mb-4">Perbandingan skor konten vs skor teknis</p>
+            <div class="h-72">
+                <canvas id="chart-evaluation-scores"></canvas>
+            </div>
+        </div>
+    </div>
+</section>
+
+{{-- 8. KALENDER PROGRAM --}}
+<section id="mod-kalender" class="ecc-module hidden space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="text-base font-bold text-white"><i class="fas fa-calendar-days text-cyan-400 mr-2"></i>Kalender Kegiatan Produksi &amp; Siaran</h3>
+                    <p class="text-xs text-blue-300/80">Sinkron otomatis dengan jadwal produksi, target tayang, dan slot MCR</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="changeCalendarMonth(-1)" class="w-8 h-8 rounded-lg bg-[#071633] border border-blue-700/70 text-blue-200 hover:text-white hover:border-cyan-400"><i class="fas fa-chevron-left text-xs"></i></button>
+                    <span id="calendar-month-label" class="text-xs font-bold text-white min-w-[130px] text-center uppercase tracking-wider"></span>
+                    <button onclick="changeCalendarMonth(1)" class="w-8 h-8 rounded-lg bg-[#071633] border border-blue-700/70 text-blue-200 hover:text-white hover:border-cyan-400"><i class="fas fa-chevron-right text-xs"></i></button>
+                </div>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-blue-300 mb-2">
+                <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
+            </div>
+            <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+            <div class="flex flex-wrap gap-4 mt-4 pt-3 border-t border-blue-800/60 text-[11px] text-blue-200">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Jadwal Produksi</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span> Jadwal Penayangan</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Target Tayang Program</span>
+            </div>
+        </div>
+
+        <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-1"><i class="fas fa-clock-rotate-left text-amber-400 mr-2"></i>Agenda Bulan Ini</h3>
+            <p class="text-xs text-blue-300/80 mb-4">Daftar kronologis kegiatan bidang program</p>
+            <div id="calendar-agenda-list" class="space-y-2.5 max-h-[430px] overflow-y-auto pr-1 ecc-scroll"></div>
+        </div>
+    </div>
+</section>
+
+{{-- 9. ARSIP & LAPORAN --}}
+<section id="mod-laporan" class="ecc-module hidden space-y-6">
+    <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-6 shadow-lg">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-blue-800/60">
+            <div>
+                <h3 class="text-base font-bold text-white"><i class="fas fa-file-pdf text-red-400 mr-2"></i>Arsip &amp; Cetak Laporan Resmi Bidang Program</h3>
+                <p class="text-xs text-blue-300/80 mt-0.5">Saring laporan berdasarkan tahapan atau kategori program, lalu cetak atau ekspor ke format PDF.</p>
+            </div>
+            <button onclick="openPdfReport()" class="bg-red-600 hover:bg-red-500 text-white font-bold text-xs px-5 py-2.5 rounded-lg transition-all shadow-lg flex items-center gap-2 self-start">
+                <i class="fas fa-print"></i> Cetak / Ekspor Laporan PDF
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 my-5">
+            <div>
+                <label class="block text-[11px] font-semibold text-blue-200 mb-1.5">Filter Tahapan Laporan</label>
+                <select id="report-filter-stage" onchange="renderLaporanPreview()" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-cyan-400">
+                    <option value="all">Semua Tahapan</option>
+                    @foreach($stagesList as $k => $label)
+                        <option value="{{ $k }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="block text-[11px] font-semibold text-blue-200 mb-1.5">Filter Kategori Program</label>
+                <select id="report-filter-category" onchange="renderLaporanPreview()" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-cyan-400">
+                    <option value="all">Semua Kategori</option>
+                    @foreach($categoriesList as $cat)
+                        <option value="{{ $cat }}">{{ $cat }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="bg-[#081734] border border-blue-800/70 rounded-lg p-3 flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] uppercase text-blue-300 font-bold">Total Baris Laporan</p>
+                    <p id="report-preview-count" class="text-xl font-extrabold text-cyan-300">0 Program</p>
+                </div>
+                <i class="fas fa-file-lines text-2xl text-blue-500/70"></i>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-[#081734] text-[10px] uppercase tracking-wider text-blue-300 border-y border-blue-800/70">
+                    <tr>
+                        <th class="p-3">Kode</th>
+                        <th class="p-3">Judul Program</th>
+                        <th class="p-3">Kategori</th>
+                        <th class="p-3">Produser</th>
+                        <th class="p-3">Tahap</th>
+                        <th class="p-3">QC</th>
+                        <th class="p-3 text-right">Progres</th>
+                    </tr>
+                </thead>
+                <tbody id="laporan-table-body" class="divide-y divide-blue-900/60 text-blue-100"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+{{-- 10. DASHBOARD KEARSIPAN --}}
+<section id="mod-kearsipan" class="ecc-module hidden space-y-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-4 shadow-lg">
+            <p class="text-[11px] uppercase font-semibold text-blue-300">Total Berkas Arsip</p>
+            <h3 id="arch-kpi-total" class="text-3xl font-extrabold text-white mt-1">0</h3>
+            <p class="text-[11px] text-cyan-300 mt-2">Dokumen, Foto &amp; Video</p>
+        </div>
+        <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-4 shadow-lg">
+            <p class="text-[11px] uppercase font-semibold text-blue-300">Dokumen (PDF/Office)</p>
+            <h3 id="arch-kpi-doc" class="text-3xl font-extrabold text-cyan-300 mt-1">0</h3>
+            <p class="text-[11px] text-blue-300/80 mt-2">Naskah, Rundown &amp; QC</p>
+        </div>
+        <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-4 shadow-lg">
+            <p class="text-[11px] uppercase font-semibold text-blue-300">Arsip Foto Produksi</p>
+            <h3 id="arch-kpi-photo" class="text-3xl font-extrabold text-emerald-400 mt-1">0</h3>
+            <p class="text-[11px] text-blue-300/80 mt-2">Dokumentasi BTS &amp; Studio</p>
+        </div>
+        <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-4 shadow-lg">
+            <p class="text-[11px] uppercase font-semibold text-blue-300">Arsip Video / Master</p>
+            <h3 id="arch-kpi-video" class="text-3xl font-extrabold text-amber-300 mt-1">0</h3>
+            <p class="text-[11px] text-blue-300/80 mt-2">Total Ukuran: <span id="arch-kpi-size" class="text-white font-bold">0 MB</span></p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-1"><i class="fas fa-chart-doughnut text-cyan-400 mr-2"></i>Proporsi Jenis Arsip</h3>
+            <p class="text-xs text-blue-300/80 mb-4">Klasifikasi media program tersimpan</p>
+            <div class="h-60 flex items-center justify-center">
+                <canvas id="chart-archive-types"></canvas>
+            </div>
+        </div>
+
+        <div class="lg:col-span-2 bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider"><i class="fas fa-folder-open text-amber-400 mr-2"></i>Repositori Arsip Program</h3>
+                <div class="flex items-center gap-2">
+                    <select id="arch-filter-type" onchange="renderDashboardKearsipan()" class="bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-1.5 text-xs text-white outline-none">
+                        <option value="all">Semua Jenis</option>
+                        <option value="dokumen">Dokumen</option>
+                        <option value="foto">Foto</option>
+                        <option value="video">Video</option>
+                    </select>
+                    <button onclick="switchEccModule('unggah')" class="bg-cyan-500 hover:bg-cyan-400 text-[#051229] font-bold text-xs px-3 py-1.5 rounded-lg"><i class="fas fa-upload mr-1"></i> Unggah</button>
+                </div>
+            </div>
+            <div id="archive-documents-list" class="space-y-3 max-h-[380px] overflow-y-auto pr-1 ecc-scroll"></div>
+        </div>
+    </div>
+</section>
+
+{{-- 11. UNGGAH DOKUMEN --}}
+<section id="mod-unggah" class="ecc-module hidden space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <div class="lg:col-span-2 bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
+            <h3 class="text-base font-bold text-white mb-1"><i class="fas fa-cloud-arrow-up text-cyan-400 mr-2"></i>Unggah Dokumen, Foto &amp; Video Program</h3>
+            <p class="text-xs text-blue-300/80 mb-4">Simpan naskah, rundown, foto produksi, atau video master ke server kearsipan TVRI Maluku.</p>
+
+            <form id="upload-document-form" onsubmit="handleUploadDocument(event)" class="space-y-3.5 text-xs">
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Program Terkait</label>
+                    <select id="doc-program-id" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400"></select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Judul Dokumen / Media *</label>
+                    <input type="text" id="doc-title" required placeholder="Contoh: Rundown Talkshow Maluku Membangun" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-blue-200 mb-1">Jenis Media *</label>
+                        <select id="doc-type" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+                            <option value="dokumen">Dokumen (PDF/Word/Excel)</option>
+                            <option value="foto">Foto Dokumentasi</option>
+                            <option value="video">Video / Preview</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-blue-200 mb-1">Kategori *</label>
+                        <select id="doc-category" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+                            @foreach($docCategoriesList as $cat)
+                                <option value="{{ $cat }}">{{ $cat }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Pilih File Lokal (Maks. 50MB)</label>
+                    <input type="file" id="doc-file" class="w-full bg-[#071633] border border-dashed border-blue-600 rounded-lg px-3 py-2 text-blue-200 file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:bg-cyan-500 file:text-[#051229] file:font-bold file:text-xs">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Atau Tautan Eksternal (Google Drive / YouTube)</label>
+                    <input type="url" id="doc-external-url" placeholder="https://drive.google.com/..." class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Catatan</label>
+                    <textarea id="doc-notes" rows="2" placeholder="Keterangan versi atau catatan produksi..." class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400"></textarea>
+                </div>
+                <button type="submit" id="btn-submit-doc" class="w-full bg-cyan-500 hover:bg-cyan-400 text-[#051229] font-bold py-2.5 rounded-lg transition-all shadow-lg flex items-center justify-center gap-2">
+                    <i class="fas fa-cloud-arrow-up"></i> Simpan &amp; Unggah Berkas
+                </button>
+            </form>
+        </div>
+
+        <div class="lg:col-span-3 bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-1"><i class="fas fa-clock-rotate-left text-cyan-400 mr-2"></i>Riwayat Unggahan Terbaru</h3>
+            <p class="text-xs text-blue-300/80 mb-4">Seluruh berkas yang diunggah langsung tersimpan di database &amp; storage Laravel.</p>
+            <div id="upload-recent-list" class="space-y-3 max-h-[500px] overflow-y-auto pr-1 ecc-scroll"></div>
+        </div>
+    </div>
+</section>
+
+{{-- 12. METADATA BIDANG PROGRAM --}}
+<section id="mod-metadata" class="ecc-module hidden space-y-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-4 shadow-lg">
+            <p class="text-[11px] uppercase font-semibold text-blue-300">Program Terindeks</p>
+            <h3 id="ecc-meta-count" class="text-3xl font-extrabold text-white mt-1">0</h3>
+            <p class="text-[11px] text-cyan-300 mt-2">Sesuai filter tahun &amp; pencarian</p>
+        </div>
+        <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-4 shadow-lg">
+            <p class="text-[11px] uppercase font-semibold text-blue-300">Total Dokumen Terkait</p>
+            <h3 id="ecc-meta-docs" class="text-3xl font-extrabold text-cyan-300 mt-1">0</h3>
+            <p class="text-[11px] text-blue-300/80 mt-2">Naskah, foto, video &amp; QC</p>
+        </div>
+        <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-4 shadow-lg">
+            <p class="text-[11px] uppercase font-semibold text-blue-300">Tahun Aktif Real-Time</p>
+            <h3 id="ecc-meta-live-year" class="text-3xl font-extrabold text-emerald-400 mt-1">{{ now()->format('Y') }}</h3>
+            <p class="text-[11px] text-blue-300/80 mt-2">Rentang arsip 2024–2045</p>
+        </div>
+        <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-4 shadow-lg">
+            <p class="text-[11px] uppercase font-semibold text-blue-300">Format Indeks Data</p>
+            <h3 class="text-xl font-extrabold text-white mt-2 font-mono">JSON / SQL</h3>
+            <p class="text-[11px] text-cyan-300 mt-2">Laravel 12 Database Sinkron</p>
+        </div>
+    </div>
+
+    <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+            <div>
+                <h3 class="text-base font-bold text-white"><i class="fas fa-microchip text-cyan-400 mr-2"></i>Indeks MetaData Program &amp; Talkshow TVRI Maluku</h3>
+                <p class="text-xs text-blue-300/80 mt-0.5">Rekapitulasi metadata teknis produksi, kru, durasi, status QC, dan jadwal target tayang.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <select id="ecc-meta-year" onchange="renderEccMetadata()" class="ecc-year-select bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-cyan-400" title="Filter Tahun Real-Time (2024–2045)">
+                    <option value="all">Semua Tahun</option>
+                    @for($y = 2024; $y <= 2045; $y++)
+                        <option value="{{ $y }}">{{ $y }}</option>
+                    @endfor
+                </select>
+                <input type="text" id="ecc-meta-search" oninput="renderEccMetadata()" placeholder="Cari kode / judul / produser..." class="bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-xs text-white placeholder-blue-400/70 outline-none focus:border-cyan-400 w-52">
+                <button data-perm="manage_planning" onclick="openProgramModal()" class="bg-cyan-500 hover:bg-cyan-400 text-[#051229] font-bold text-xs px-4 py-2 rounded-lg transition-all shadow-md flex items-center gap-2">
+                    <i class="fas fa-plus"></i> Input MetaData
+                </button>
+                <a href="https://drive.google.com/drive/folders/1OKDJwKz34fM-ASJBpfeVx_cRXS5GTje1" target="_blank" rel="noopener noreferrer" class="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition-all shadow-md flex items-center gap-1.5">
+                    <i class="fas fa-database"></i> MetaData
+                </a>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-[#081734] text-[10px] uppercase tracking-wider text-blue-300 border-y border-blue-800/70">
+                    <tr>
+                        <th class="p-3">Kode &amp; Program</th>
+                        <th class="p-3">Kategori / Format / Durasi</th>
+                        <th class="p-3">Produser / Editor / Lokasi</th>
+                        <th class="p-3">Tgl Produksi &amp; Tayang</th>
+                        <th class="p-3">QC &amp; Progres</th>
+                        <th class="p-3 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="ecc-metadata-tbody" class="divide-y divide-blue-900/60 text-blue-100"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+{{-- 13. BUKTI TAYANG BIDANG PROGRAM --}}
+<section id="mod-bukti-tayang" class="ecc-module hidden space-y-6">
+    <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+            <div>
+                <h3 class="text-base font-bold text-white"><i class="fas fa-circle-check text-emerald-400 mr-2"></i>Bukti Tayang Program &amp; Talkshow TVRI Maluku</h3>
+                <p class="text-xs text-blue-300/80 mt-0.5">Verifikasi penayangan siaran MCR, jam tayang WIT, operator bertugas, dan status tayang program.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <select id="ecc-bukti-year" onchange="renderEccBuktiTayang()" class="ecc-year-select bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-cyan-400" title="Filter Tahun Real-Time (2024–2045)">
+                    <option value="all">Semua Tahun</option>
+                    @for($y = 2024; $y <= 2045; $y++)
+                        <option value="{{ $y }}">{{ $y }}</option>
+                    @endfor
+                </select>
+                <input type="text" id="ecc-bukti-search" oninput="renderEccBuktiTayang()" placeholder="Cari program / operator / slot..." class="bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-xs text-white placeholder-blue-400/70 outline-none focus:border-cyan-400 w-52">
+                <button data-perm="manage_schedule" onclick="openScheduleModal()" class="bg-emerald-500 hover:bg-emerald-400 text-[#051229] font-bold text-xs px-4 py-2 rounded-lg transition-all shadow-md flex items-center gap-2">
+                    <i class="fas fa-plus"></i> Catat Bukti Tayang
+                </button>
+                <a href="https://drive.google.com/drive/folders/1R11zClRK82RG12eFRsO9Hv0RCKFQLHM9" target="_blank" rel="noopener noreferrer" class="bg-red-600 hover:bg-red-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition-all shadow-md flex items-center gap-1.5">
+                    <i class="fas fa-file-pdf"></i> Data Materi Digital
+                </a>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-[#081734] text-[10px] uppercase tracking-wider text-blue-300 border-y border-blue-800/70">
+                    <tr>
+                        <th class="p-3">Tanggal &amp; Jam (WIT)</th>
+                        <th class="p-3">Kode &amp; Program Tayang</th>
+                        <th class="p-3">Saluran &amp; Slot</th>
+                        <th class="p-3">Operator MCR</th>
+                        <th class="p-3">Status Bukti Tayang</th>
+                        <th class="p-3">Catatan MCR</th>
+                        <th class="p-3 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="ecc-bukti-tbody" class="divide-y divide-blue-900/60 text-blue-100"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+{{-- ================= MODALS ================= --}}
+
+<!-- Modal: Tambah / Edit Program -->
+<div id="modal-program" class="fixed inset-0 z-[120] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#0c1f40] border border-blue-700/80 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl ecc-scroll">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-blue-800/70 sticky top-0 bg-[#0c1f40] z-10">
+            <h3 id="modal-program-title" class="text-sm font-bold text-white uppercase tracking-wider">Input Data Program</h3>
+            <button onclick="closeModal('modal-program')" class="text-blue-300 hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="form-program" onsubmit="handleSaveProgram(event)" class="p-6 space-y-4 text-xs">
+            <input type="hidden" id="prg-id">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                    <label class="block font-semibold text-blue-200 mb-1">Judul Program *</label>
+                    <input type="text" id="prg-title" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Kategori *</label>
+                    <select id="prg-category" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                        @foreach($categoriesList as $cat)
+                            <option value="{{ $cat }}">{{ $cat }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Format Produksi *</label>
+                    <select id="prg-format" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                        @foreach($formatsList as $fmt)
+                            <option value="{{ $fmt }}">{{ $fmt }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Tahapan Saat Ini</label>
+                    <select id="prg-stage" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                        @foreach($stagesList as $k => $label)
+                            <option value="{{ $k }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Prioritas</label>
+                    <select id="prg-priority" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                        <option value="tinggi">Tinggi (Prioritas)</option>
+                        <option value="normal" selected>Normal</option>
+                        <option value="rendah">Rendah</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Produser *</label>
+                    <input type="text" id="prg-producer" required value="Rizal Latuconsina" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Editor</label>
+                    <input type="text" id="prg-editor" placeholder="Nadia Soumokil" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Studio / Lokasi Syuting</label>
+                    <input type="text" id="prg-location" placeholder="Studio 1 TVRI Maluku" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-semibold text-blue-200 mb-1">Durasi (Menit)</label>
+                        <input type="number" id="prg-duration" min="5" max="480" value="60" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-blue-200 mb-1">Progres (%)</label>
+                        <input type="number" id="prg-progress" min="0" max="100" value="15" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Tanggal Produksi</label>
+                    <input type="date" id="prg-prod-date" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Target Tanggal Tayang</label>
+                    <input type="date" id="prg-air-date" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Estimasi Anggaran (Rp)</label>
+                    <input type="number" id="prg-budget" min="0" value="10000000" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Ketua Tim</label>
+                    <input type="text" id="prg-team-lead" value="Siti Rahma Pelupessy" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block font-semibold text-blue-200 mb-1">Konsep &amp; Ringkasan Program</label>
+                    <textarea id="prg-concept" rows="2" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none"></textarea>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block font-semibold text-blue-200 mb-1">Kebutuhan Kru &amp; Teknis</label>
+                    <textarea id="prg-crew" rows="2" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none"></textarea>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-blue-800/70">
+                <button type="button" onclick="closeModal('modal-program')" class="px-4 py-2 rounded-lg border border-blue-700 text-blue-200 hover:bg-blue-900/50">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-[#051229] font-bold">Simpan Program</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Update QC -->
+<div id="modal-qc" class="fixed inset-0 z-[120] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#0c1f40] border border-blue-700/80 rounded-2xl w-full max-w-lg shadow-2xl">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-blue-800/70">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider">Pemeriksaan Kualitas (QC)</h3>
+            <button onclick="closeModal('modal-qc')" class="text-blue-300 hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="form-qc" onsubmit="handleSaveQc(event)" class="p-6 space-y-4 text-xs">
+            <input type="hidden" id="qc-prg-id">
+            <p id="qc-prg-name" class="text-sm font-bold text-cyan-300"></p>
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Editor Penanggung Jawab</label>
+                <input type="text" id="qc-editor" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Status QC</label>
+                    <select id="qc-status" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                        <option value="menunggu">Menunggu QC</option>
+                        <option value="revisi">Perlu Revisi</option>
+                        <option value="lulus">Lulus QC (Layak Siar)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Progres Editing (%)</label>
+                    <input type="number" id="qc-progress" min="0" max="100" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+            </div>
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Catatan Pemeriksaan Teknis (Audio/Video/Grafis)</label>
+                <textarea id="qc-notes" rows="3" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none" placeholder="Catat hasil pengecekan LUFS, resolusi, subtitle, dan revisi..."></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-blue-800/70">
+                <button type="button" onclick="closeModal('modal-qc')" class="px-4 py-2 rounded-lg border border-blue-700 text-blue-200">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#051229] font-bold">Simpan Hasil QC</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Tambah / Edit Jadwal -->
+<div id="modal-schedule" class="fixed inset-0 z-[120] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#0c1f40] border border-blue-700/80 rounded-2xl w-full max-w-lg shadow-2xl">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-blue-800/70">
+            <h3 id="modal-schedule-title" class="text-sm font-bold text-white uppercase tracking-wider">Jadwal Penayangan Siaran</h3>
+            <button onclick="closeModal('modal-schedule')" class="text-blue-300 hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="form-schedule" onsubmit="handleSaveSchedule(event)" class="p-6 space-y-3.5 text-xs">
+            <input type="hidden" id="sch-id">
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Pilih / Ketik Nama Program *</label>
+                <input type="text" id="sch-program-name" list="sch-program-options" required placeholder="Ketik nama program atau pilih dari daftar..." class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+                <datalist id="sch-program-options"></datalist>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Tanggal *</label>
+                    <input type="date" id="sch-date" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Jam Mulai *</label>
+                    <input type="time" id="sch-start" required value="19:00" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Jam Selesai *</label>
+                    <input type="time" id="sch-end" required value="20:00" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Saluran</label>
+                    <input type="text" id="sch-channel" required value="TVRI Maluku HD" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Slot Siaran</label>
+                    <select id="sch-slot" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                        @foreach($slotTypesList as $slot)
+                            <option value="{{ $slot }}">{{ $slot }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Operator Penayangan *</label>
+                    <input type="text" id="sch-operator" required value="Fajar Tuhuteru" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Status Siaran</label>
+                    <select id="sch-status" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                        <option value="terjadwal">Terjadwal</option>
+                        <option value="on_air">On Air / Live</option>
+                        <option value="selesai">Selesai Tayang</option>
+                        <option value="ditunda">Ditunda</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Link / Tautan Bukti Tayang (Google Drive / YouTube)</label>
+                <input type="url" id="sch-link" placeholder="https://drive.google.com/... atau https://youtube.com/..." class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+            </div>
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Catatan MCR</label>
+                <textarea id="sch-notes" rows="2" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-blue-800/70">
+                <button type="button" onclick="closeModal('modal-schedule')" class="px-4 py-2 rounded-lg border border-blue-700 text-blue-200">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-[#051229] font-bold">Simpan Jadwal</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Input Evaluasi -->
+<div id="modal-evaluation" class="fixed inset-0 z-[120] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#0c1f40] border border-blue-700/80 rounded-2xl w-full max-w-lg shadow-2xl">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-blue-800/70">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider">Input Evaluasi Program</h3>
+            <button onclick="closeModal('modal-evaluation')" class="text-blue-300 hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="form-evaluation" onsubmit="handleSaveEvaluation(event)" class="p-6 space-y-3.5 text-xs">
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Program *</label>
+                <select id="eval-program-id" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Tanggal Evaluasi *</label>
+                    <input type="date" id="eval-date" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Evaluator *</label>
+                    <input type="text" id="eval-evaluator" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Skor Konten (0-100) *</label>
+                    <input type="number" id="eval-content-score" required min="0" max="100" value="88" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Skor Teknis (0-100) *</label>
+                    <input type="number" id="eval-tech-score" required min="0" max="100" value="86" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Estimasi Pemirsa</label>
+                    <input type="number" id="eval-reach" min="0" value="35000" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Share (%)</label>
+                    <input type="number" id="eval-share" step="0.1" min="0" max="100" value="12.5" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Status</label>
+                    <select id="eval-status" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                        <option value="selesai">Selesai</option>
+                        <option value="perlu_tindak_lanjut">Tindak Lanjut</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Ringkasan Hasil Evaluasi *</label>
+                <textarea id="eval-summary" required rows="2" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none"></textarea>
+            </div>
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Rekomendasi Perbaikan</label>
+                <textarea id="eval-recommendation" rows="2" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-blue-800/70">
+                <button type="button" onclick="closeModal('modal-evaluation')" class="px-4 py-2 rounded-lg border border-blue-700 text-blue-200">Batal</button>
+                <button type="submit" class="px-5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-[#051229] font-bold">Simpan Evaluasi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Ganti Akun Jabatan (Role Switcher Login) -->
+<div id="modal-switch-role" class="fixed inset-0 z-[120] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#0c1f40] border border-blue-700/80 rounded-2xl w-full max-w-md shadow-2xl">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-blue-800/70">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider"><i class="fas fa-user-shield text-cyan-400 mr-2"></i>Login / Ganti Hak Akses Jabatan</h3>
+            <button onclick="closeModal('modal-switch-role')" class="text-blue-300 hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="p-6 space-y-4 text-xs">
+            <p class="text-blue-200">Pilih akun jabatan pegawai TVRI Maluku (sandi standar: <code class="bg-[#071633] px-1.5 py-0.5 rounded text-cyan-300">tvri2026</code>) untuk menguji hak akses masing-masing peran:</p>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="fillSwitchLogin('admin')" class="text-left p-2.5 rounded-lg bg-[#071633] border border-blue-800 hover:border-cyan-400 transition-colors">
+                    <div class="font-bold text-white">Super Admin</div>
+                    <div class="text-[10px] text-cyan-300">user: admin</div>
+                </button>
+                <button type="button" onclick="fillSwitchLogin('kabid')" class="text-left p-2.5 rounded-lg bg-[#071633] border border-blue-800 hover:border-cyan-400 transition-colors">
+                    <div class="font-bold text-white">Kepala Bidang Program</div>
+                    <div class="text-[10px] text-cyan-300">user: kabid</div>
+                </button>
+                <button type="button" onclick="fillSwitchLogin('ketuatim')" class="text-left p-2.5 rounded-lg bg-[#071633] border border-blue-800 hover:border-cyan-400 transition-colors">
+                    <div class="font-bold text-white">Ketua Tim Program</div>
+                    <div class="text-[10px] text-cyan-300">user: ketuatim</div>
+                </button>
+                <button type="button" onclick="fillSwitchLogin('produser')" class="text-left p-2.5 rounded-lg bg-[#071633] border border-blue-800 hover:border-cyan-400 transition-colors">
+                    <div class="font-bold text-white">Produser</div>
+                    <div class="text-[10px] text-cyan-300">user: produser</div>
+                </button>
+                <button type="button" onclick="fillSwitchLogin('editor')" class="text-left p-2.5 rounded-lg bg-[#071633] border border-blue-800 hover:border-cyan-400 transition-colors">
+                    <div class="font-bold text-white">Editor</div>
+                    <div class="text-[10px] text-cyan-300">user: editor</div>
+                </button>
+                <button type="button" onclick="fillSwitchLogin('operator')" class="text-left p-2.5 rounded-lg bg-[#071633] border border-blue-800 hover:border-cyan-400 transition-colors">
+                    <div class="font-bold text-white">Operator Penayangan</div>
+                    <div class="text-[10px] text-cyan-300">user: operator</div>
+                </button>
+            </div>
+            <form onsubmit="handleSwitchRoleLogin(event)" class="space-y-3 pt-2 border-t border-blue-800/70">
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Username</label>
+                    <input type="text" id="switch-username" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Kata Sandi</label>
+                    <input type="password" id="switch-password" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-[#051229] font-bold">Masuk dengan Jabatan Ini</button>
+            </form>
+        </div>
+    </div>
+</div>
