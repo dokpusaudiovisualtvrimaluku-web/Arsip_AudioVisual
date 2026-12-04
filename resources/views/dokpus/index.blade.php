@@ -146,7 +146,17 @@
         }
 
         // Transisi masuk ke dalam dasbor utama
+        function clearLoginInputs() {
+            const u = document.getElementById('login-user');
+            const p = document.getElementById('login-pass');
+            if (u) { u.value = ''; u.setAttribute('readonly', 'readonly'); }
+            if (p) { p.value = ''; p.setAttribute('readonly', 'readonly'); }
+        }
+
+        window.addEventListener('pageshow', clearLoginInputs);
+
         function unlockApp() {
+            clearLoginInputs();
             document.getElementById('auth-screen').classList.add('opacity-0');
 
             setTimeout(() => {
@@ -192,6 +202,7 @@
                 const authScreen = document.getElementById('auth-screen');
                 authScreen.classList.remove('hidden');
                 document.getElementById('auth-form').reset();
+                clearLoginInputs();
 
                 setTimeout(() => authScreen.classList.remove('opacity-0'), 50);
 

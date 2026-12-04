@@ -142,13 +142,13 @@
                                     </div>
                                     <span class="text-xs font-mono font-bold text-slate-800">JSON/SQL</span>
                                 </div>
-                                <div class="flex justify-between items-center pb-3 border-b border-slate-100">
-                                    <div class="flex items-center gap-2 text-slate-600">
+                                <a href="https://drive.google.com/drive/folders/1Uz1K0vJ0A7Y2EOZtFudkqTkQV-bufpm9" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" class="flex justify-between items-center pb-3 border-b border-slate-100 hover:text-tvri-blue transition-colors">
+                                    <div class="flex items-center gap-2 text-slate-600 hover:text-tvri-blue">
                                         <i class="fas fa-shield-alt text-tvri-blue w-4 text-center"></i>
-                                        <span class="text-xs font-semibold">Enkripsi Penyimpanan</span>
+                                        <span class="text-xs font-semibold">Laporan Data Digital AV</span>
                                     </div>
                                     <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded shadow-sm">AES-256</span>
-                                </div>
+                                </a>
                                 <div class="flex justify-between items-center pb-3 border-b border-slate-100">
                                     <div class="flex items-center gap-2 text-slate-600">
                                         <i class="fas fa-server text-tvri-blue w-4 text-center"></i>
