@@ -422,6 +422,7 @@
                 </select>
                 <input type="text" id="news-bukti-search" oninput="renderNewsBuktiTayang()" class="form-control form-control-sm" style="width:200px;" placeholder="Cari nomor / judul / reporter...">
                 <a href="https://drive.google.com/drive/folders/1kMgrZnv6EKxhDc5wMfIetVj4lfy7kDq4" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-navy fw-bold"><i class="fab fa-google-drive text-warning me-1"></i> Data Laporan Digital <span id="news-digital-year-tag" class="badge bg-warning text-dark ms-1">{{ now()->format('Y') }}</span></a>
+                <a href="https://www.youtube.com/@pusatdatatvrimaluku" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger fw-bold"><i class="fab fa-youtube me-1"></i> YouTube</a>
                 <button onclick="switchNewsModule('upload')" data-news-perm="upload_archive" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-plus me-1"></i> Tambah Bukti Tayang</button>
             </div>
         </div>
