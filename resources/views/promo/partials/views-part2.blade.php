@@ -377,6 +377,9 @@
                         <a href="https://drive.google.com/drive/folders/12W7oI5IdL9wb0cMbGEIbzOk5oWb42RiM" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary fw-semibold">
                             <i class="fas fa-folder-open me-1"></i> Bukti Tayang
                         </a>
+                        <a href="https://www.youtube.com/@pusatdatatvrimaluku" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger fw-bold">
+                            <i class="fab fa-youtube me-1"></i> YouTube
+                        </a>
                     </div>
                 </div>
             </div>

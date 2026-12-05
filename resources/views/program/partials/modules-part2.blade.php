@@ -350,6 +350,9 @@
                 <a href="https://drive.google.com/drive/folders/1R11zClRK82RG12eFRsO9Hv0RCKFQLHM9" target="_blank" rel="noopener noreferrer" class="bg-red-600 hover:bg-red-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition-all shadow-md flex items-center gap-1.5">
                     <i class="fas fa-file-pdf"></i> Data Materi Digital
                 </a>
+                <a href="https://www.youtube.com/@pusatdatatvrimaluku" target="_blank" rel="noopener noreferrer" class="bg-red-700 hover:bg-red-600 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition-all shadow-md flex items-center gap-1.5">
+                    <i class="fab fa-youtube"></i> YouTube
+                </a>
             </div>
         </div>
 

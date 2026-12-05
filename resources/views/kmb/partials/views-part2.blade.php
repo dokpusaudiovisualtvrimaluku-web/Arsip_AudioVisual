@@ -424,6 +424,7 @@
                     @endfor
                 </select>
                 <input type="text" id="kmb-bukti-search" oninput="renderKmbBuktiTayang()" class="form-control form-control-sm" style="width:205px;" placeholder="Cari nomor / judul / platform...">
+                <a href="https://www.youtube.com/@pusatdatatvrimaluku" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger fw-bold"><i class="fab fa-youtube me-1"></i> YouTube</a>
                 <button onclick="switchKmbModule('upload')" data-kmb-perm="upload_archive" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-plus me-1"></i> Tambah Bukti Tayang</button>
             </div>
         </div>
