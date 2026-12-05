@@ -101,6 +101,7 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
         Route::post('/documents', [ProgramEccController::class, 'storeDocument'])->name('documents.store');
         Route::post('/documents/{document}', [ProgramEccController::class, 'updateDocument'])->name('documents.update');
         Route::delete('/documents/{document}', [ProgramEccController::class, 'destroyDocument'])->name('documents.destroy');
+        Route::post('/documents/{document}/verify', [ProgramEccController::class, 'verifyDocumentIntegrity'])->name('documents.verify');
     });
 
     // Newsroom Digital Archive API Endpoints (Unit Kerja Berita)
@@ -110,6 +111,7 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
 
         Route::post('/archives', [NewsArchiveController::class, 'storeArchive'])->name('archives.store');
         Route::post('/archives/{newsArchive}', [NewsArchiveController::class, 'updateArchive'])->name('archives.update');
+        Route::post('/archives/{newsArchive}/verify', [NewsArchiveController::class, 'verifyArchiveIntegrity'])->name('archives.verify');
         Route::delete('/archives/{newsArchive}', [NewsArchiveController::class, 'destroyArchive'])->name('archives.destroy');
 
         Route::post('/categories', [NewsArchiveController::class, 'storeCategory'])->name('categories.store');
@@ -131,6 +133,7 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
 
         Route::post('/archives', [KmbArchiveController::class, 'storeArchive'])->name('archives.store');
         Route::post('/archives/{kmbArchive}', [KmbArchiveController::class, 'updateArchive'])->name('archives.update');
+        Route::post('/archives/{kmbArchive}/verify', [KmbArchiveController::class, 'verifyArchiveIntegrity'])->name('archives.verify');
         Route::delete('/archives/{kmbArchive}', [KmbArchiveController::class, 'destroyArchive'])->name('archives.destroy');
 
         Route::post('/categories', [KmbArchiveController::class, 'storeCategory'])->name('categories.store');
@@ -151,6 +154,7 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
 
         Route::post('/archives', [PromoArchiveController::class, 'storeArchive'])->name('archives.store');
         Route::post('/archives/{promoArchive}', [PromoArchiveController::class, 'updateArchive'])->name('archives.update');
+        Route::post('/archives/{promoArchive}/verify', [PromoArchiveController::class, 'verifyArchiveIntegrity'])->name('archives.verify');
         Route::delete('/archives/{promoArchive}', [PromoArchiveController::class, 'destroyArchive'])->name('archives.destroy');
 
         Route::post('/categories', [PromoArchiveController::class, 'storeCategory'])->name('categories.store');

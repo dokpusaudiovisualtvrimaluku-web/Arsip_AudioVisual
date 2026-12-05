@@ -159,6 +159,48 @@
                     <input type="text" id="kup-format" class="form-control form-control-sm" placeholder="MP4 / MP3">
                 </div>
 
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Kode Klasifikasi Arsip</label>
+                    <input type="text" id="kup-classification-code" class="form-control form-control-sm font-monospace" placeholder="Contoh: KMB.01.01">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Resolusi Media</label>
+                    <input type="text" id="kup-resolution" class="form-control form-control-sm" placeholder="1920 × 1080">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Klasifikasi Keamanan (Perdir 3/2022)</label>
+                    <select id="kup-security-class" class="form-select form-select-sm">
+                        @foreach($securityClassifications as $k => $lbl)
+                            <option value="{{ $k }}">{{ $lbl }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Nasib Akhir Arsip (JRA)</label>
+                    <select id="kup-final-disposition" class="form-select form-select-sm">
+                        @foreach($finalDispositions as $k => $lbl)
+                            <option value="{{ $k }}" {{ $k === 'dinilai_kembali' ? 'selected' : '' }}>{{ $lbl }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Retensi Aktif (Thn)</label>
+                    <input type="number" id="kup-retention-active" min="0" max="100" value="2" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Retensi Inaktif (Thn)</label>
+                    <input type="number" id="kup-retention-inactive" min="0" max="100" value="3" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Hak Cipta / Lisensi</label>
+                    <input type="text" id="kup-copyright" class="form-control form-control-sm" value="Hak Cipta LPP TVRI Stasiun Maluku">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Penanggung Jawab / Kontributor</label>
+                    <input type="text" id="kup-responsible" class="form-control form-control-sm" placeholder="Otomatis mengikuti nama produser">
+                </div>
+
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Upload File Media (Video/Audio/Foto/Dokumen — Maks. 100MB)</label>
                     <input type="file" id="kup-media-file" class="form-control form-control-sm">
@@ -382,6 +424,7 @@
                     @endfor
                 </select>
                 <input type="text" id="kmb-bukti-search" oninput="renderKmbBuktiTayang()" class="form-control form-control-sm" style="width:205px;" placeholder="Cari nomor / judul / platform...">
+                <a href="https://www.youtube.com/@pusatdatatvrimaluku" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger fw-bold"><i class="fab fa-youtube me-1"></i> YouTube</a>
                 <button onclick="openUploadFromKmbBukti()" data-kmb-perm="upload_archive" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-plus me-1"></i> Tambah Bukti Tayang</button>
             </div>
         </div>
@@ -507,6 +550,7 @@
                             <tbody id="kdet-meta"></tbody>
                         </table>
                         <div id="kdet-actions" class="d-flex flex-wrap gap-2"></div>
+                        <div id="kdet-integrity-audit-box" class="mt-3 d-none"></div>
                     </div>
                 </div>
             </div>

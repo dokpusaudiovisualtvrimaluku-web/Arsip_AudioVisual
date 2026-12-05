@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ArchivalCompliance;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -23,11 +24,20 @@ class ProgramDocument extends Model
         'title',
         'doc_type',
         'category',
+        'classification_code',
+        'security_classification',
+        'active_retention_years',
+        'inactive_retention_years',
+        'retention_until',
+        'final_disposition',
+        'copyright_license',
         'file_path',
         'external_url',
         'file_name',
         'file_size',
         'mime_type',
+        'file_checksum',
+        'checksum_verified_at',
         'uploaded_by',
         'uploader_name',
         'notes',
@@ -37,6 +47,10 @@ class ProgramDocument extends Model
     {
         return [
             'file_size' => 'integer',
+            'active_retention_years' => 'integer',
+            'inactive_retention_years' => 'integer',
+            'retention_until' => 'date:Y-m-d',
+            'checksum_verified_at' => 'datetime',
         ];
     }
 
@@ -57,7 +71,9 @@ class ProgramDocument extends Model
             $filePath = rtrim((string) request()->getBaseUrl(), '/') . $filePath;
         }
 
-        return [
+        $compliance = ArchivalCompliance::metadataPayload($this, $this->created_at, 'PR.02');
+
+        return array_merge([
             'id' => $this->id,
             'broadcast_program_id' => $this->broadcast_program_id,
             'program_code' => $this->program?->code,
@@ -74,6 +90,8 @@ class ProgramDocument extends Model
             'uploader_name' => $this->uploader_name,
             'notes' => $this->notes,
             'created_at' => $this->created_at?->format('Y-m-d H:i'),
-        ];
+        ], $compliance, [
+            'responsible_person' => $this->uploader_name,
+        ]);
     }
 }

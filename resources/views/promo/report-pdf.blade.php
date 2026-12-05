@@ -56,23 +56,25 @@
                     <th>Kanal Distribusi</th>
                     <th>Tim Kreatif</th>
                     <th>Periode Tayang</th>
+                    <th>Klasifikasi &amp; JRA</th>
                     <th>Status</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($archives as $a)
                     <tr>
-                        <td class="font-monospace fw-bold">{{ $a->archive_number }}</td>
+                        <td class="font-monospace fw-bold">{{ $a->archive_number }}<div class="text-muted" style="font-size:10px;">{{ $a->classification_code ?: 'PM.01' }}</div></td>
                         <td class="fw-semibold">{{ $a->title }}</td>
                         <td>{{ $a->campaign_name ?: '-' }}</td>
                         <td>{{ strtoupper($a->media_type) }} ({{ $a->file_format }})</td>
                         <td>{{ $a->distribution_channel }}</td>
                         <td>{{ $a->creative_team }}</td>
                         <td class="font-monospace">{{ $a->broadcast_start_date?->format('Y-m-d') ?? '-' }} s/d {{ $a->broadcast_end_date?->format('Y-m-d') ?? '-' }}</td>
+                        <td style="font-size:11px;">{{ \App\Support\ArchivalCompliance::SECURITY_CLASSIFICATIONS[$a->security_classification ?? 'biasa'] ?? 'Biasa' }}<br><span class="text-muted">{{ \App\Support\ArchivalCompliance::FINAL_DISPOSITIONS[$a->final_disposition ?? 'musnah'] ?? 'Musnah' }} ({{ $a->retention_until?->format('Y-m-d') ?? '-' }})</span></td>
                         <td class="text-uppercase fw-bold">{{ $a->status }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="text-center text-muted">Tidak ada data arsip promo.</td></tr>
+                    <tr><td colspan="9" class="text-center text-muted">Tidak ada data arsip promo.</td></tr>
                 @endforelse
             </tbody>
         </table>

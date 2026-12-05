@@ -63,6 +63,53 @@
                                     <option value="bg-amber-500">Kuning</option>
                                 </select>
                             </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Kode Klasifikasi Arsip</label>
+                                <input type="text" id="admin-classification-code" placeholder="misal: PR.01.01 / BR.01.01" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-tvri-blue outline-none font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Produksi / Siar</label>
+                                <input type="date" id="admin-broadcast-date" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-tvri-blue outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Format &amp; Resolusi</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input type="text" id="admin-file-format" placeholder="MP4" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-tvri-blue outline-none">
+                                    <input type="text" id="admin-resolution" placeholder="1920 × 1080" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-tvri-blue outline-none">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Klasifikasi Keamanan &amp; Akses</label>
+                                <select id="admin-security-classification" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-tvri-blue outline-none">
+                                    <option value="biasa">Biasa / Terbuka</option>
+                                    <option value="terbatas">Terbatas</option>
+                                    <option value="rahasia">Rahasia</option>
+                                    <option value="sangat_rahasia">Sangat Rahasia</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Retensi Aktif / Inaktif (Tahun)</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input type="number" id="admin-retention-active" min="0" max="100" value="2" placeholder="Aktif" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-tvri-blue outline-none">
+                                    <input type="number" id="admin-retention-inactive" min="0" max="100" value="3" placeholder="Inaktif" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-tvri-blue outline-none">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Nasib Akhir Arsip (JRA)</label>
+                                <select id="admin-final-disposition" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-tvri-blue outline-none">
+                                    <option value="permanen">Permanen</option>
+                                    <option value="dinilai_kembali" selected>Dinilai Kembali</option>
+                                    <option value="musnah">Musnah</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Hak Cipta / Lisensi</label>
+                                <input type="text" id="admin-copyright" placeholder="Hak Cipta LPP TVRI Stasiun Maluku" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-tvri-blue outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Penanggung Jawab / Kontributor</label>
+                                <input type="text" id="admin-responsible" placeholder="Nama penanggung jawab" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-tvri-blue outline-none">
+                            </div>
                         </div>
                         <div class="flex justify-end gap-3 mt-6 pt-4 border-t border-slate-200">
                             <button type="button" onclick="closeAdminModal()" class="px-5 py-2 text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Batal</button>
@@ -118,16 +165,36 @@
 
                             <div class="space-y-3 text-xs font-medium bg-slate-50 p-4 rounded-lg border border-slate-100">
                                 <div class="flex justify-between border-b border-slate-200 pb-2">
-                                    <span class="text-slate-500">Durasi Tayangan</span>
+                                    <span class="text-slate-500">Kode Klasifikasi</span>
+                                    <span id="meta-classification-code" class="font-mono font-bold text-slate-800">-</span>
+                                </div>
+                                <div class="flex justify-between border-b border-slate-200 pb-2">
+                                    <span class="text-slate-500">Tanggal Produksi / Siar</span>
+                                    <span id="meta-broadcast-date" class="font-mono font-bold text-slate-800">-</span>
+                                </div>
+                                <div class="flex justify-between border-b border-slate-200 pb-2">
+                                    <span class="text-slate-500">Durasi &amp; Format</span>
                                     <span id="meta-duration" class="font-bold text-slate-800"></span>
                                 </div>
                                 <div class="flex justify-between border-b border-slate-200 pb-2">
-                                    <span class="text-slate-500">Program Penyiaran</span>
-                                    <span class="font-bold text-slate-800">Arsip Audio Visual TVRI Maluku</span>
+                                    <span class="text-slate-500">Klasifikasi Keamanan</span>
+                                    <span id="meta-security" class="font-bold text-tvri-blue">-</span>
+                                </div>
+                                <div class="flex justify-between border-b border-slate-200 pb-2">
+                                    <span class="text-slate-500">Retensi &amp; Nasib Akhir (JRA)</span>
+                                    <span id="meta-retention" class="font-bold text-slate-800 text-right">-</span>
+                                </div>
+                                <div class="flex justify-between border-b border-slate-200 pb-2">
+                                    <span class="text-slate-500">Hak Cipta / Lisensi</span>
+                                    <span id="meta-copyright" class="font-bold text-slate-800 text-right">-</span>
+                                </div>
+                                <div class="flex justify-between border-b border-slate-200 pb-2">
+                                    <span class="text-slate-500">Penanggung Jawab</span>
+                                    <span id="meta-responsible" class="font-bold text-slate-800 text-right">-</span>
                                 </div>
                                 <div class="flex justify-between pt-1">
                                     <span class="text-slate-500">Status Kearsipan</span>
-                                    <span class="font-bold text-emerald-600 flex items-center gap-1"><i class="fas fa-check-circle"></i> Digital Restored</span>
+                                    <span id="meta-status-archival" class="font-bold text-emerald-600 flex items-center gap-1"><i class="fas fa-check-circle"></i> Digital Restored</span>
                                 </div>
                             </div>
                         </div>

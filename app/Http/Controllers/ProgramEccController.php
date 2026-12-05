@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ArchiveAuditLog;
 use App\Models\BroadcastProgram;
 use App\Models\ProgramDocument;
 use App\Models\ProgramEvaluation;
 use App\Models\ProgramSchedule;
 use App\Models\User;
+use App\Support\ArchivalCompliance;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,6 +32,8 @@ class ProgramEccController extends Controller
             'formatsList' => BroadcastProgram::FORMATS,
             'docCategoriesList' => ProgramDocument::CATEGORIES,
             'slotTypesList' => ProgramSchedule::SLOT_TYPES,
+            'securityClassifications' => ArchivalCompliance::SECURITY_CLASSIFICATIONS,
+            'finalDispositions' => ArchivalCompliance::FINAL_DISPOSITIONS,
         ]);
     }
 
@@ -52,7 +56,7 @@ class ProgramEccController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Selamat datang, ' . $user->name . ' (' . $user->role_label . ').',
+            'message' => 'Selamat datang, '.$user->name.' ('.$user->role_label.').',
             'csrf_token' => csrf_token(),
             'data' => $this->buildPayload($user),
         ]);
@@ -104,7 +108,19 @@ class ProgramEccController extends Controller
             'concept_notes' => ['nullable', 'string', 'max:3000'],
             'crew_notes' => ['nullable', 'string', 'max:2000'],
             'budget_estimate' => ['nullable', 'integer', 'min:0'],
+            'classification_code' => ['nullable', 'string', 'max:40'],
+            'copyright_license' => ['nullable', 'string', 'max:180'],
+            'security_classification' => ['nullable', Rule::in(array_keys(ArchivalCompliance::SECURITY_CLASSIFICATIONS))],
+            'active_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'inactive_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'retention_until' => ['nullable', 'date'],
+            'final_disposition' => ['nullable', Rule::in(array_keys(ArchivalCompliance::FINAL_DISPOSITIONS))],
         ]);
+
+        $securityClass = $validated['security_classification'] ?? 'biasa';
+        if (! ArchivalCompliance::canAccess(Auth::user(), $securityClass, 'program')) {
+            return $this->forbiddenResponse('Jabatan Anda tidak berwenang menetapkan klasifikasi keamanan '.(ArchivalCompliance::SECURITY_CLASSIFICATIONS[$securityClass] ?? $securityClass).'.');
+        }
 
         $stage = $validated['stage'] ?? 'perencanaan';
         $defaultProgress = match ($stage) {
@@ -117,8 +133,17 @@ class ProgramEccController extends Controller
             default => 15,
         };
 
+        $activeYears = (int) ($validated['active_retention_years'] ?? 2);
+        $inactiveYears = (int) ($validated['inactive_retention_years'] ?? 3);
+        $retentionUntil = $validated['retention_until'] ?? ArchivalCompliance::computeRetentionUntil(
+            $validated['target_air_date'] ?? $validated['production_date'] ?? now()->format('Y-m-d'),
+            $activeYears,
+            $inactiveYears,
+        );
+
         $program = BroadcastProgram::create([
             'code' => $this->generateProgramCode(),
+            'classification_code' => ! empty($validated['classification_code']) ? trim($validated['classification_code']) : 'PR.01.01',
             'title' => $validated['title'],
             'category' => $validated['category'],
             'format_type' => $validated['format_type'],
@@ -129,10 +154,16 @@ class ProgramEccController extends Controller
             'editor_name' => $validated['editor_name'] ?? null,
             'team_lead_name' => $validated['team_lead_name'] ?? 'Siti Rahma Pelupessy',
             'studio_location' => $validated['studio_location'] ?? 'Studio 1 TVRI Maluku',
+            'copyright_license' => ! empty($validated['copyright_license']) ? $validated['copyright_license'] : 'Hak Cipta LPP TVRI Stasiun Maluku',
             'duration_minutes' => $validated['duration_minutes'] ?? 60,
             'target_air_date' => $validated['target_air_date'] ?? null,
             'production_date' => $validated['production_date'] ?? null,
             'qc_status' => $validated['qc_status'] ?? 'menunggu',
+            'security_classification' => $securityClass,
+            'active_retention_years' => $activeYears,
+            'inactive_retention_years' => $inactiveYears,
+            'retention_until' => $retentionUntil,
+            'final_disposition' => $validated['final_disposition'] ?? 'permanen',
             'qc_notes' => $validated['qc_notes'] ?? null,
             'concept_notes' => $validated['concept_notes'] ?? null,
             'crew_notes' => $validated['crew_notes'] ?? null,
@@ -140,9 +171,11 @@ class ProgramEccController extends Controller
             'created_by' => Auth::id(),
         ]);
 
+        ArchiveAuditLog::record($request, 'program', 'TAMBAH_PROGRAM', 'BroadcastProgram', $program->id, $program->code, 'Menambahkan program "'.$program->title.'"', $securityClass);
+
         return response()->json([
             'success' => true,
-            'message' => 'Program "' . $program->title . '" berhasil disimpan.',
+            'message' => 'Program "'.$program->title.'" berhasil disimpan.',
             'program' => $program->loadCount(['schedules', 'documents', 'evaluations'])->toFrontendArray(),
             'analytics' => $this->buildAnalytics(),
         ], 201);
@@ -180,7 +213,18 @@ class ProgramEccController extends Controller
             'concept_notes' => ['nullable', 'string', 'max:3000'],
             'crew_notes' => ['nullable', 'string', 'max:2000'],
             'budget_estimate' => ['sometimes', 'integer', 'min:0'],
+            'classification_code' => ['nullable', 'string', 'max:40'],
+            'copyright_license' => ['nullable', 'string', 'max:180'],
+            'security_classification' => ['nullable', Rule::in(array_keys(ArchivalCompliance::SECURITY_CLASSIFICATIONS))],
+            'active_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'inactive_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'retention_until' => ['nullable', 'date'],
+            'final_disposition' => ['nullable', Rule::in(array_keys(ArchivalCompliance::FINAL_DISPOSITIONS))],
         ]);
+
+        if (isset($validated['security_classification']) && ! ArchivalCompliance::canAccess($user, $validated['security_classification'], 'program')) {
+            return $this->forbiddenResponse('Jabatan Anda tidak berwenang menetapkan klasifikasi keamanan tersebut.');
+        }
 
         if (isset($validated['qc_status']) && $validated['qc_status'] === 'lulus' && ! isset($validated['stage']) && $program->stage === 'pasca_produksi') {
             $validated['stage'] = 'siap_tayang';
@@ -188,10 +232,11 @@ class ProgramEccController extends Controller
         }
 
         $program->update($validated);
+        ArchiveAuditLog::record($request, 'program', 'EDIT_PROGRAM', 'BroadcastProgram', $program->id, $program->code, 'Memperbarui metadata program "'.$program->title.'"', $program->security_classification);
 
         return response()->json([
             'success' => true,
-            'message' => 'Data program "' . $program->title . '" berhasil diperbarui.',
+            'message' => 'Data program "'.$program->title.'" berhasil diperbarui.',
             'program' => $program->fresh()->loadCount(['schedules', 'documents', 'evaluations'])->toFrontendArray(),
             'analytics' => $this->buildAnalytics(),
         ]);
@@ -208,7 +253,7 @@ class ProgramEccController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Program "' . $title . '" berhasil dihapus.',
+            'message' => 'Program "'.$title.'" berhasil dihapus.',
             'analytics' => $this->buildAnalytics(),
         ]);
     }
@@ -389,10 +434,22 @@ class ProgramEccController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'doc_type' => ['required', Rule::in(ProgramDocument::DOC_TYPES)],
             'category' => ['required', Rule::in(ProgramDocument::CATEGORIES)],
+            'classification_code' => ['nullable', 'string', 'max:40'],
+            'security_classification' => ['nullable', Rule::in(array_keys(ArchivalCompliance::SECURITY_CLASSIFICATIONS))],
+            'active_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'inactive_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'retention_until' => ['nullable', 'date'],
+            'final_disposition' => ['nullable', Rule::in(array_keys(ArchivalCompliance::FINAL_DISPOSITIONS))],
+            'copyright_license' => ['nullable', 'string', 'max:180'],
             'external_url' => ['nullable', 'url', 'max:2048'],
             'file' => ['nullable', 'file', 'max:51200'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        $securityClass = $validated['security_classification'] ?? 'biasa';
+        if (! ArchivalCompliance::canAccess(Auth::user(), $securityClass, 'program')) {
+            return $this->forbiddenResponse('Jabatan Anda tidak berwenang mengunggah dokumen berklasifikasi '.(ArchivalCompliance::SECURITY_CLASSIFICATIONS[$securityClass] ?? $securityClass).'.');
+        }
 
         if (! $request->hasFile('file') && empty($validated['external_url'])) {
             return response()->json([
@@ -405,17 +462,23 @@ class ProgramEccController extends Controller
         $fileName = null;
         $fileSize = 0;
         $mimeType = null;
+        $fileChecksum = null;
 
         if ($request->hasFile('file')) {
             $uploaded = $request->file('file');
             $storedPath = $uploaded->store('program-documents', 'public');
-            $filePath = '/storage/' . $storedPath;
+            $filePath = '/storage/'.$storedPath;
             $fileName = $uploaded->getClientOriginalName();
             $fileSize = $uploaded->getSize() ?: 0;
             $mimeType = $uploaded->getMimeType();
+            $fileChecksum = ArchivalCompliance::computeChecksum('public', $storedPath);
         } else {
             $fileName = basename(parse_url($validated['external_url'], PHP_URL_PATH) ?: 'tautan-dokumen');
         }
+
+        $activeYears = (int) ($validated['active_retention_years'] ?? 2);
+        $inactiveYears = (int) ($validated['inactive_retention_years'] ?? 3);
+        $retentionUntil = $validated['retention_until'] ?? ArchivalCompliance::computeRetentionUntil(now()->format('Y-m-d'), $activeYears, $inactiveYears);
 
         $user = Auth::user();
         $document = ProgramDocument::create([
@@ -423,19 +486,30 @@ class ProgramEccController extends Controller
             'title' => $validated['title'],
             'doc_type' => $validated['doc_type'],
             'category' => $validated['category'],
+            'classification_code' => ! empty($validated['classification_code']) ? trim($validated['classification_code']) : 'PR.02.01',
+            'security_classification' => $securityClass,
+            'active_retention_years' => $activeYears,
+            'inactive_retention_years' => $inactiveYears,
+            'retention_until' => $retentionUntil,
+            'final_disposition' => $validated['final_disposition'] ?? 'dinilai_kembali',
+            'copyright_license' => ! empty($validated['copyright_license']) ? $validated['copyright_license'] : 'Hak Cipta LPP TVRI Stasiun Maluku',
             'file_path' => $filePath,
             'external_url' => $validated['external_url'] ?? null,
             'file_name' => $fileName,
             'file_size' => $fileSize,
             'mime_type' => $mimeType,
+            'file_checksum' => $fileChecksum,
+            'checksum_verified_at' => $fileChecksum ? now() : null,
             'uploaded_by' => $user->id,
             'uploader_name' => $user->name,
             'notes' => $validated['notes'] ?? null,
         ]);
 
+        ArchiveAuditLog::record($request, 'program', 'UPLOAD_DOKUMEN', 'ProgramDocument', $document->id, $document->title, 'Mengunggah dokumen program "'.$document->title.'"', $securityClass);
+
         return response()->json([
             'success' => true,
-            'message' => 'Dokumen / media "' . $document->title . '" berhasil diunggah.',
+            'message' => 'Dokumen / media "'.$document->title.'" berhasil diunggah.',
             'document' => $document->load('program')->toFrontendArray(),
             'analytics' => $this->buildAnalytics(),
         ], 201);
@@ -477,6 +551,7 @@ class ProgramEccController extends Controller
             $updateData['file_name'] = $uploaded->getClientOriginalName();
             $updateData['file_size'] = $uploaded->getSize() ?: 0;
             $updateData['mime_type'] = $uploaded->getMimeType();
+            $updateData['file_checksum'] = ArchivalCompliance::computeChecksum('public', $storedPath);
         }
 
         $document->update($updateData);
@@ -486,6 +561,49 @@ class ProgramEccController extends Controller
             'message' => 'Dokumen / media "' . $document->title . '" berhasil diperbarui.',
             'document' => $document->fresh()->load('program')->toFrontendArray(),
             'analytics' => $this->buildAnalytics(),
+        ]);
+    }
+
+    public function verifyDocumentIntegrity(Request $request, ProgramDocument $document): JsonResponse
+    {
+        $secClass = $document->security_classification ?: 'biasa';
+        if (! ArchivalCompliance::canAccess(Auth::user(), $secClass, 'program')) {
+            return $this->forbiddenResponse('Akses ditolak untuk memverifikasi integritas dokumen ini.');
+        }
+
+        $relativePath = ($document->file_path && str_starts_with($document->file_path, '/storage/'))
+            ? ltrim(substr($document->file_path, strlen('/storage/')), '/')
+            : null;
+
+        $verification = ArchivalCompliance::verifyIntegrity('public', $relativePath, $document->file_checksum);
+
+        if ($verification['status'] === 'generated' && $verification['actual']) {
+            $document->update([
+                'file_checksum' => $verification['actual'],
+                'checksum_verified_at' => now(),
+            ]);
+        } elseif ($verification['matched']) {
+            $document->update(['checksum_verified_at' => now()]);
+        }
+
+        ArchiveAuditLog::record($request, 'program', 'VERIFIKASI_CHECKSUM', 'ProgramDocument', $document->id, $document->title, $verification['label'], $secClass);
+
+        $auditLogs = ArchiveAuditLog::query()
+            ->where('module', 'program')
+            ->where('target_type', 'ProgramDocument')
+            ->where('target_id', $document->id)
+            ->latest('id')
+            ->take(15)
+            ->get()
+            ->map
+            ->toFrontendArray()
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'verification' => $verification,
+            'document' => $document->fresh()->load('program')->toFrontendArray(),
+            'audit_logs' => $auditLogs,
         ]);
     }
 
@@ -514,8 +632,10 @@ class ProgramEccController extends Controller
     {
         $stageFilter = $request->query('stage', 'all');
         $categoryFilter = $request->query('category', 'all');
+        $allowedSec = ArchivalCompliance::allowedClassifications(Auth::user(), 'program');
 
         $query = BroadcastProgram::query()
+            ->whereIn('security_classification', $allowedSec)
             ->withCount(['schedules', 'documents', 'evaluations'])
             ->latest('id');
 
@@ -533,7 +653,7 @@ class ProgramEccController extends Controller
         $documents = ProgramDocument::query()->with('program')->latest('id')->get();
 
         return view('program.report-pdf', [
-            'generatedAt' => now()->format('d F Y, H:i') . ' WIT',
+            'generatedAt' => now()->format('d F Y, H:i').' WIT',
             'generatedBy' => Auth::user()?->name ?? 'Admin TVRI Maluku',
             'generatedRole' => Auth::user()?->role_label ?? 'Super Admin',
             'stageFilter' => $stageFilter,
@@ -549,7 +669,10 @@ class ProgramEccController extends Controller
 
     private function buildPayload(User $user): array
     {
+        $allowedSec = ArchivalCompliance::allowedClassifications($user, 'program');
+
         $programs = BroadcastProgram::query()
+            ->whereIn('security_classification', $allowedSec)
             ->withCount(['schedules', 'documents', 'evaluations'])
             ->latest('id')
             ->get()
@@ -575,8 +698,18 @@ class ProgramEccController extends Controller
             ->values();
 
         $documents = ProgramDocument::query()
+            ->whereIn('security_classification', $allowedSec)
             ->with('program')
             ->latest('id')
+            ->get()
+            ->map
+            ->toFrontendArray()
+            ->values();
+
+        $auditLogs = ArchiveAuditLog::query()
+            ->where('module', 'program')
+            ->latest('id')
+            ->take(30)
             ->get()
             ->map
             ->toFrontendArray()
@@ -590,12 +723,14 @@ class ProgramEccController extends Controller
                 'role' => $user->role ?: 'super_admin',
                 'role_label' => $user->role_label,
                 'permissions' => $user->programPermissions(),
+                'allowed_classifications' => $allowedSec,
             ],
             'programs' => $programs,
             'schedules' => $schedules,
             'evaluations' => $evaluations,
             'documents' => $documents,
-            'analytics' => $this->buildAnalytics(),
+            'audit_logs' => $auditLogs,
+            'analytics' => $this->buildAnalytics($allowedSec),
         ];
     }
 
@@ -624,11 +759,17 @@ class ProgramEccController extends Controller
         ];
     }
 
-    private function buildAnalytics(): array
+    private function buildAnalytics(?array $allowedClassifications = null): array
     {
-        $programs = BroadcastProgram::query()->get();
+        $progQuery = BroadcastProgram::query();
+        $docQuery = ProgramDocument::query();
+        if ($allowedClassifications !== null) {
+            $progQuery->whereIn('security_classification', $allowedClassifications);
+            $docQuery->whereIn('security_classification', $allowedClassifications);
+        }
+        $programs = $progQuery->get();
         $evaluations = ProgramEvaluation::query()->get();
-        $documents = ProgramDocument::query()->get();
+        $documents = $docQuery->get();
 
         $stageCounts = [];
         foreach (array_keys(BroadcastProgram::STAGES) as $stageKey) {

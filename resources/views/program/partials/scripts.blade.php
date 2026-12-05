@@ -819,8 +819,9 @@
         tbody.innerHTML = list.length ? list.map(p => `
             <tr class="hover:bg-blue-900/30 transition-colors">
                 <td class="p-3">
-                    <div class="font-mono text-[10px] text-cyan-300 font-bold">${esc(p.code)}</div>
+                    <div class="font-mono text-[10px] text-cyan-300 font-bold">${esc(p.code)} • ${esc(p.classification_code || 'PR.01')}</div>
                     <div class="font-bold text-white">${esc(p.title)}</div>
+                    <div class="text-[10px] text-blue-300 mt-0.5">${esc(p.security_classification_label || 'Biasa')} • JRA: ${esc(p.final_disposition_label || 'Permanen')} (s/d ${esc(p.retention_until || '-')})</div>
                 </td>
                 <td class="p-3">
                     <div class="text-white font-semibold">${esc(p.category)}</div>
@@ -987,12 +988,13 @@
                         </div>
                         <div class="min-w-0">
                             <div class="text-xs font-bold text-white truncate">${esc(d.title)}</div>
-                            <div class="text-[10px] text-cyan-300 truncate">${esc(d.program_title)} • ${esc(d.category)}</div>
-                            <div class="text-[10px] text-blue-300/80">${esc(d.file_name || 'Tautan')} (${formatBytes(d.file_size)}) • Oleh: ${esc(d.uploader_name)}</div>
+                            <div class="text-[10px] text-cyan-300 truncate">${esc(d.program_title)} • ${esc(d.category)} • <span class="font-mono">${esc(d.classification_code || 'PR.02')}</span></div>
+                            <div class="text-[10px] text-blue-300/80">${esc(d.file_name || 'Tautan')} (${formatBytes(d.file_size)}) • ${esc(d.security_classification_label || 'Biasa')} • ${esc(d.final_disposition_label || 'Dinilai Kembali')}${d.file_checksum_short ? ' • SHA-256: ' + esc(d.file_checksum_short) : ''}</div>
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        ${d.url ? `<a href="${esc(d.url)}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-300 border border-cyan-500/30 text-xs" title="Buka / Unduh"><i class="fas fa-external-link-alt"></i></a>` : ''}
+                        <button onclick="verifyProgramDocument(${d.id})" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 border border-emerald-500/30 text-xs" title="Verifikasi SHA-256"><i class="fas fa-fingerprint"></i></button>
+                        ${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-300 border border-cyan-500/30 text-xs" title="Buka / Unduh"><i class="fas fa-external-link-alt"></i></a>` : ''}
                         <button onclick="openEditDocumentModal(${d.id})" class="px-2.5 py-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/40 text-cyan-300 border border-blue-500/30 text-xs" title="Edit Dokumen"><i class="fas fa-pen"></i></button>
                         <button onclick="deleteDocument(${d.id})" class="px-2.5 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30 text-xs" title="Hapus"><i class="fas fa-trash"></i></button>
                     </div>
@@ -1051,6 +1053,12 @@
             document.getElementById('prg-air-date').value = p.target_air_date || '';
             document.getElementById('prg-budget').value = p.budget_estimate || 0;
             document.getElementById('prg-team-lead').value = p.team_lead_name || '';
+            document.getElementById('prg-classification-code').value = p.classification_code || '';
+            document.getElementById('prg-security-class').value = p.security_classification || 'biasa';
+            document.getElementById('prg-retention-active').value = p.active_retention_years ?? 2;
+            document.getElementById('prg-retention-inactive').value = p.inactive_retention_years ?? 3;
+            document.getElementById('prg-final-disposition').value = p.final_disposition || 'permanen';
+            document.getElementById('prg-copyright').value = p.copyright_license || 'Hak Cipta LPP TVRI Stasiun Maluku';
             document.getElementById('prg-concept').value = p.concept_notes || '';
             document.getElementById('prg-crew').value = p.crew_notes || '';
         } else {
@@ -1077,6 +1085,12 @@
             target_air_date: document.getElementById('prg-air-date').value || null,
             budget_estimate: Number(document.getElementById('prg-budget').value || 0),
             team_lead_name: document.getElementById('prg-team-lead').value.trim() || null,
+            classification_code: document.getElementById('prg-classification-code')?.value.trim() || null,
+            security_classification: document.getElementById('prg-security-class')?.value || 'biasa',
+            active_retention_years: Number(document.getElementById('prg-retention-active')?.value || 2),
+            inactive_retention_years: Number(document.getElementById('prg-retention-inactive')?.value || 3),
+            final_disposition: document.getElementById('prg-final-disposition')?.value || 'permanen',
+            copyright_license: document.getElementById('prg-copyright')?.value.trim() || null,
             concept_notes: document.getElementById('prg-concept').value.trim() || null,
             crew_notes: document.getElementById('prg-crew').value.trim() || null,
         };
@@ -1344,6 +1358,11 @@
         formData.append('title', document.getElementById('doc-title').value.trim());
         formData.append('doc_type', document.getElementById('doc-type').value);
         formData.append('category', document.getElementById('doc-category').value);
+        formData.append('classification_code', document.getElementById('doc-classification-code')?.value.trim() || '');
+        formData.append('security_classification', document.getElementById('doc-security-class')?.value || 'biasa');
+        formData.append('active_retention_years', document.getElementById('doc-retention-active')?.value || '2');
+        formData.append('inactive_retention_years', document.getElementById('doc-retention-inactive')?.value || '3');
+        formData.append('final_disposition', document.getElementById('doc-final-disposition')?.value || 'dinilai_kembali');
         const extUrl = document.getElementById('doc-external-url').value.trim();
         if (extUrl) formData.append('external_url', extUrl);
         const notes = document.getElementById('doc-notes').value.trim();
@@ -1427,6 +1446,23 @@
             showEccToast(err.message, 'error');
         } finally {
             btn.disabled = false;
+        }
+    }
+
+    async function verifyProgramDocument(id) {
+        try {
+            const res = await fetch(`${ECC_ROUTES.documentsBase}/${id}/verify`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCsrf() },
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal memverifikasi integritas dokumen.');
+            const idx = (ECC_STATE.documents || []).findIndex(d => d.id === id);
+            if (idx >= 0 && json.document) ECC_STATE.documents[idx] = json.document;
+            renderAllEcc();
+            showEccToast(`Integritas: ${json.verification.label}`, json.verification.status === 'corrupted' || json.verification.status === 'missing' ? 'error' : 'success');
+        } catch (err) {
+            showEccToast(err.message, 'error');
         }
     }
 

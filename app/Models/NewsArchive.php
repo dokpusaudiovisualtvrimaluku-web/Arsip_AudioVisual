@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ArchivalCompliance;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -37,6 +38,7 @@ class NewsArchive extends Model
 
     protected $fillable = [
         'archive_number',
+        'classification_code',
         'title',
         'news_category_id',
         'news_folder_id',
@@ -53,15 +55,25 @@ class NewsArchive extends Model
         'media_duration',
         'file_format',
         'file_size',
+        'resolution',
+        'copyright_license',
+        'responsible_person',
         'description',
         'keywords',
         'status',
         'is_restricted',
+        'security_classification',
+        'active_retention_years',
+        'inactive_retention_years',
+        'retention_until',
+        'final_disposition',
         'thumbnail_url',
         'media_path',
         'external_media_url',
         'original_filename',
         'mime_type',
+        'file_checksum',
+        'checksum_verified_at',
         'uploaded_by',
     ];
 
@@ -71,8 +83,12 @@ class NewsArchive extends Model
             'coverage_date' => 'date:Y-m-d',
             'production_date' => 'date:Y-m-d',
             'broadcast_date' => 'date:Y-m-d',
+            'retention_until' => 'date:Y-m-d',
             'file_size' => 'integer',
+            'active_retention_years' => 'integer',
+            'inactive_retention_years' => 'integer',
             'is_restricted' => 'boolean',
+            'checksum_verified_at' => 'datetime',
         ];
     }
 
@@ -150,7 +166,13 @@ class NewsArchive extends Model
             : $this->external_media_url;
         $thumbnailUrl = $this->resolvedThumbnailUrl($mediaUrl);
 
-        return [
+        $compliance = ArchivalCompliance::metadataPayload(
+            $this,
+            $this->broadcast_date ?? $this->coverage_date ?? $this->production_date ?? $this->created_at,
+            'BR.01',
+        );
+
+        return array_merge([
             'id' => $this->id,
             'archive_number' => $this->archive_number,
             'title' => $this->title,
@@ -175,6 +197,7 @@ class NewsArchive extends Model
             'media_duration' => $this->media_duration,
             'file_format' => $this->file_format,
             'file_size' => $this->file_size,
+            'resolution' => $this->resolution ?: '1920 × 1080',
             'description' => $this->description,
             'keywords' => $this->keywords,
             'status' => $this->status,
@@ -189,6 +212,8 @@ class NewsArchive extends Model
             'mime_type' => $this->mime_type,
             'uploaded_by' => $this->uploaded_by,
             'created_at' => $this->created_at?->format('Y-m-d H:i'),
-        ];
+        ], $compliance, [
+            'responsible_person' => $this->responsible_person ?: $this->reporter_name,
+        ]);
     }
 }

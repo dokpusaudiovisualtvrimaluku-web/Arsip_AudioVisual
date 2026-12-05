@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ArchiveAuditLog;
 use App\Models\KmbActivityLog;
 use App\Models\KmbArchive;
 use App\Models\KmbCategory;
 use App\Models\KmbFolder;
 use App\Models\KmbLoan;
 use App\Models\User;
+use App\Support\ArchivalCompliance;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,6 +35,8 @@ class KmbArchiveController extends Controller
             'mediaTypes' => KmbArchive::MEDIA_TYPES,
             'sectionsList' => KmbArchive::SECTIONS,
             'statusesList' => KmbArchive::STATUSES,
+            'securityClassifications' => ArchivalCompliance::SECURITY_CLASSIFICATIONS,
+            'finalDispositions' => ArchivalCompliance::FINAL_DISPOSITIONS,
         ]);
     }
 
@@ -53,11 +57,11 @@ class KmbArchiveController extends Controller
         $request->session()->regenerate();
         $user = Auth::user();
 
-        $this->logActivity($request, 'LOGIN_KMB', 'User', $user->username, 'Masuk ke KMB Digital Audio Visual Archive sebagai ' . $user->role_label);
+        $this->logActivity($request, 'LOGIN_KMB', 'User', $user->username, 'Masuk ke KMB Digital Audio Visual Archive sebagai '.$user->role_label);
 
         return response()->json([
             'success' => true,
-            'message' => 'Selamat datang, ' . $user->name . ' (' . $user->role_label . ').',
+            'message' => 'Selamat datang, '.$user->name.' ('.$user->role_label.').',
             'csrf_token' => csrf_token(),
             'data' => $this->buildPayload($user),
         ]);
@@ -88,18 +92,73 @@ class KmbArchiveController extends Controller
         ]);
     }
 
-    public function streamPrivateMedia(KmbArchive $kmbArchive): BinaryFileResponse|JsonResponse
+    public function streamPrivateMedia(Request $request, KmbArchive $kmbArchive): BinaryFileResponse|JsonResponse
     {
+        $user = Auth::user();
+        $secClass = $kmbArchive->security_classification ?: 'biasa';
+
+        if (! ArchivalCompliance::canAccess($user, $secClass, 'kmb')) {
+            $this->logActivity($request, 'AKSES_DITOLAK_KMB', 'KmbArchive', $kmbArchive->archive_number, 'Percobaan akses media KMB ditolak (klasifikasi: '.$secClass.').');
+            ArchiveAuditLog::record($request, 'kmb', 'AKSES_DITOLAK', 'KmbArchive', $kmbArchive->id, $kmbArchive->archive_number, 'Akses media privat KMB ditolak.', $secClass);
+
+            return $this->forbiddenResponse('Akses ditolak: Arsip KMB berklasifikasi '.(ArchivalCompliance::SECURITY_CLASSIFICATIONS[$secClass] ?? $secClass).' memerlukan otorisasi khusus.');
+        }
+
         if (! $kmbArchive->media_path || ! Storage::disk('local')->exists($kmbArchive->media_path)) {
             return response()->json(['success' => false, 'message' => 'File media tidak ditemukan di penyimpanan privat.'], 404);
         }
 
+        $action = $request->boolean('download') ? 'UNDUH_MEDIA_KMB' : 'LIHAT_MEDIA_KMB';
+        $this->logActivity($request, $action, 'KmbArchive', $kmbArchive->archive_number, ($request->boolean('download') ? 'Mengunduh' : 'Mengakses/memutar').' media KMB "'.$kmbArchive->title.'"');
+        ArchiveAuditLog::record($request, 'kmb', $action, 'KmbArchive', $kmbArchive->id, $kmbArchive->archive_number, 'Akses media privat KMB "'.$kmbArchive->title.'"', $secClass);
+
         $fullPath = Storage::disk('local')->path($kmbArchive->media_path);
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
 
         return response()->file($fullPath, [
             'Content-Type' => $kmbArchive->mime_type ?: 'application/octet-stream',
-            'Content-Disposition' => 'inline; filename="' . ($kmbArchive->original_filename ?: basename($fullPath)) . '"',
+            'Content-Disposition' => $disposition.'; filename="'.($kmbArchive->original_filename ?: basename($fullPath)).'"',
             'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function verifyArchiveIntegrity(Request $request, KmbArchive $kmbArchive): JsonResponse
+    {
+        $user = Auth::user();
+        $secClass = $kmbArchive->security_classification ?: 'biasa';
+
+        if (! ArchivalCompliance::canAccess($user, $secClass, 'kmb')) {
+            return $this->forbiddenResponse('Akses ditolak untuk memverifikasi integritas arsip KMB ini.');
+        }
+
+        $verification = ArchivalCompliance::verifyIntegrity('local', $kmbArchive->media_path, $kmbArchive->file_checksum);
+
+        if ($verification['status'] === 'generated' && $verification['actual']) {
+            $kmbArchive->update([
+                'file_checksum' => $verification['actual'],
+                'checksum_verified_at' => now(),
+            ]);
+        } elseif ($verification['matched']) {
+            $kmbArchive->update(['checksum_verified_at' => now()]);
+        }
+
+        $this->logActivity($request, 'VERIFIKASI_CHECKSUM_KMB', 'KmbArchive', $kmbArchive->archive_number, 'Verifikasi integritas SHA-256: '.$verification['label']);
+        ArchiveAuditLog::record($request, 'kmb', 'VERIFIKASI_CHECKSUM', 'KmbArchive', $kmbArchive->id, $kmbArchive->archive_number, $verification['label'], $secClass);
+
+        $itemLogs = KmbActivityLog::query()
+            ->where('target_label', $kmbArchive->archive_number)
+            ->latest('id')
+            ->take(15)
+            ->get()
+            ->map
+            ->toFrontendArray()
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'verification' => $verification,
+            'archive' => $kmbArchive->fresh()->load(['category', 'folder'])->toFrontendArray(),
+            'audit_logs' => $itemLogs,
         ]);
     }
 
@@ -112,7 +171,7 @@ class KmbArchiveController extends Controller
 
         $rawExternalUrl = trim((string) $request->input('external_media_url', ''));
         if ($rawExternalUrl !== '' && ! preg_match('#^https?://#i', $rawExternalUrl)) {
-            $rawExternalUrl = 'https://' . ltrim($rawExternalUrl, '/');
+            $rawExternalUrl = 'https://'.ltrim($rawExternalUrl, '/');
         }
         $request->merge([
             'external_media_url' => $rawExternalUrl !== '' ? $rawExternalUrl : null,
@@ -139,6 +198,15 @@ class KmbArchiveController extends Controller
             'description' => ['required', 'string', 'max:4000'],
             'keywords' => ['nullable', 'string', 'max:1000'],
             'status' => ['nullable', Rule::in(array_keys(KmbArchive::STATUSES))],
+            'classification_code' => ['nullable', 'string', 'max:40'],
+            'resolution' => ['nullable', 'string', 'max:60'],
+            'copyright_license' => ['nullable', 'string', 'max:180'],
+            'responsible_person' => ['nullable', 'string', 'max:120'],
+            'security_classification' => ['nullable', Rule::in(array_keys(ArchivalCompliance::SECURITY_CLASSIFICATIONS))],
+            'active_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'inactive_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'retention_until' => ['nullable', 'date'],
+            'final_disposition' => ['nullable', Rule::in(array_keys(ArchivalCompliance::FINAL_DISPOSITIONS))],
             'thumbnail_url' => ['nullable', 'string', 'max:2048'],
             'external_media_url' => ['nullable', 'string', 'max:2048'],
             'media_file' => ['nullable', 'file', 'max:102400'],
@@ -149,10 +217,16 @@ class KmbArchiveController extends Controller
             return $this->forbiddenResponse('Jabatan Kamerawan KMB hanya diizinkan mengunggah arsip Video dan Foto dokumentasi.');
         }
 
+        $securityClass = $validated['security_classification'] ?? 'biasa';
+        if (! ArchivalCompliance::canAccess($user, $securityClass, 'kmb')) {
+            return $this->forbiddenResponse('Jabatan Anda tidak berwenang mengunggah arsip KMB berklasifikasi '.(ArchivalCompliance::SECURITY_CLASSIFICATIONS[$securityClass] ?? $securityClass).'.');
+        }
+
         $mediaPath = null;
         $fileSize = 0;
         $origName = null;
         $mimeType = null;
+        $fileChecksum = null;
         $fileFormat = ! empty($validated['file_format'])
             ? strtoupper($validated['file_format'])
             : match ($validated['media_type']) {
@@ -164,10 +238,11 @@ class KmbArchiveController extends Controller
 
         if ($request->hasFile('media_file')) {
             $file = $request->file('media_file');
-            $mediaPath = $file->store('kmb-archives/' . date('Y/m'), 'local');
+            $mediaPath = $file->store('kmb-archives/'.date('Y/m'), 'local');
             $fileSize = $file->getSize() ?: 0;
             $origName = $file->getClientOriginalName();
             $mimeType = $file->getMimeType();
+            $fileChecksum = ArchivalCompliance::computeChecksum('local', $mediaPath);
             $ext = strtoupper($file->getClientOriginalExtension());
             if ($ext !== '') {
                 $fileFormat = $ext;
@@ -177,7 +252,7 @@ class KmbArchiveController extends Controller
         $thumbnailUrl = $validated['thumbnail_url'] ?? null;
         if ($request->hasFile('thumbnail_file')) {
             $thumbStored = $request->file('thumbnail_file')->store('kmb-thumbnails', 'public');
-            $thumbnailUrl = '/storage/' . $thumbStored;
+            $thumbnailUrl = '/storage/'.$thumbStored;
         }
 
         $folderId = $validated['kmb_folder_id'] ?? null;
@@ -185,15 +260,25 @@ class KmbArchiveController extends Controller
             $folderId = $this->findOrCreateKmbFolderForCategory((int) $validated['kmb_category_id']);
         }
 
+        $activityDate = $validated['activity_date'] ?? now()->format('Y-m-d');
+        $activeYears = (int) ($validated['active_retention_years'] ?? 2);
+        $inactiveYears = (int) ($validated['inactive_retention_years'] ?? 3);
+        $retentionUntil = $validated['retention_until'] ?? ArchivalCompliance::computeRetentionUntil(
+            $validated['publish_date'] ?? $activityDate,
+            $activeYears,
+            $inactiveYears,
+        );
+
         $archive = KmbArchive::create([
             'archive_number' => $this->generateArchiveNumber($validated['archive_section']),
+            'classification_code' => ! empty($validated['classification_code']) ? trim($validated['classification_code']) : 'KMB.01.01',
             'title' => $validated['title'],
             'kmb_category_id' => $validated['kmb_category_id'] ?? null,
             'kmb_folder_id' => $folderId,
             'media_type' => $validated['media_type'],
             'archive_section' => $validated['archive_section'],
             'platform_target' => ! empty($validated['platform_target']) ? $validated['platform_target'] : 'Multi-Platform Digital',
-            'activity_date' => $validated['activity_date'] ?? now()->format('Y-m-d'),
+            'activity_date' => $activityDate,
             'production_date' => $validated['production_date'] ?? null,
             'publish_date' => $validated['publish_date'] ?? null,
             'producer_name' => $validated['producer_name'],
@@ -205,22 +290,32 @@ class KmbArchiveController extends Controller
             'media_duration' => $validated['media_duration'] ?? ($validated['media_type'] === 'foto' || $validated['media_type'] === 'dokumen' ? '-' : '00:00'),
             'file_format' => $fileFormat,
             'file_size' => $fileSize,
+            'resolution' => ! empty($validated['resolution']) ? $validated['resolution'] : '1920 × 1080',
+            'copyright_license' => ! empty($validated['copyright_license']) ? $validated['copyright_license'] : 'Hak Cipta LPP TVRI Stasiun Maluku',
+            'responsible_person' => ! empty($validated['responsible_person']) ? $validated['responsible_person'] : $validated['producer_name'],
             'description' => $validated['description'],
             'keywords' => $validated['keywords'] ?? null,
             'status' => $validated['status'] ?? 'tersedia',
+            'security_classification' => $securityClass,
+            'active_retention_years' => $activeYears,
+            'inactive_retention_years' => $inactiveYears,
+            'retention_until' => $retentionUntil,
+            'final_disposition' => $validated['final_disposition'] ?? 'dinilai_kembali',
             'thumbnail_url' => $thumbnailUrl,
             'media_path' => $mediaPath,
             'external_media_url' => $validated['external_media_url'] ?? null,
             'original_filename' => $origName,
             'mime_type' => $mimeType,
+            'file_checksum' => $fileChecksum,
+            'checksum_verified_at' => $fileChecksum ? now() : null,
             'uploaded_by' => $user->id,
         ]);
 
-        $this->logActivity($request, 'UPLOAD_KMB', 'KmbArchive', $archive->archive_number, 'Mengunggah arsip KMB "' . $archive->title . '"');
+        $this->logActivity($request, 'UPLOAD_KMB', 'KmbArchive', $archive->archive_number, 'Mengunggah arsip KMB "'.$archive->title.'"');
 
         return response()->json([
             'success' => true,
-            'message' => 'Arsip KMB ' . $archive->archive_number . ' berhasil disimpan.',
+            'message' => 'Arsip KMB '.$archive->archive_number.' berhasil disimpan.',
             'data' => $this->buildPayload($user),
         ], 201);
     }
@@ -326,11 +421,11 @@ class KmbArchiveController extends Controller
 
         $kmbArchive->delete();
 
-        $this->logActivity($request, 'HAPUS_KMB', 'KmbArchive', $num, 'Menghapus arsip KMB "' . $title . '"');
+        $this->logActivity($request, 'HAPUS_KMB', 'KmbArchive', $num, 'Menghapus arsip KMB "'.$title.'"');
 
         return response()->json([
             'success' => true,
-            'message' => 'Arsip KMB ' . $num . ' berhasil dihapus.',
+            'message' => 'Arsip KMB '.$num.' berhasil dihapus.',
             'data' => $this->buildPayload($user),
         ]);
     }
@@ -350,7 +445,7 @@ class KmbArchiveController extends Controller
 
         $cat = KmbCategory::create([
             'name' => $validated['name'],
-            'slug' => Str::slug($validated['name']) . '-' . random_int(10, 99),
+            'slug' => Str::slug($validated['name']).'-'.random_int(10, 99),
             'color' => $validated['color'] ?: '#0b1f3a',
             'description' => $validated['description'] ?? null,
         ]);
@@ -361,7 +456,7 @@ class KmbArchiveController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Kategori KMB "' . $cat->name . '" berhasil ditambahkan.',
+            'message' => 'Kategori KMB "'.$cat->name.'" berhasil ditambahkan.',
             'data' => $this->buildPayload($user),
         ], 201);
     }
@@ -379,7 +474,7 @@ class KmbArchiveController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Kategori "' . $name . '" berhasil dihapus.',
+            'message' => 'Kategori "'.$name.'" berhasil dihapus.',
             'data' => $this->buildPayload($user),
         ]);
     }
@@ -396,9 +491,9 @@ class KmbArchiveController extends Controller
             'description' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $path = '/kmb/' . date('Y') . '/' . Str::slug($validated['name']);
+        $path = '/kmb/'.date('Y').'/'.Str::slug($validated['name']);
         if (KmbFolder::where('path', $path)->exists()) {
-            $path .= '-' . random_int(10, 99);
+            $path .= '-'.random_int(10, 99);
         }
 
         $folder = KmbFolder::create([
@@ -408,11 +503,11 @@ class KmbArchiveController extends Controller
             'created_by' => $user->id,
         ]);
 
-        $this->logActivity($request, 'BUAT_FOLDER_KMB', 'KmbFolder', $folder->path, 'Membuat folder KMB "' . $folder->name . '"');
+        $this->logActivity($request, 'BUAT_FOLDER_KMB', 'KmbFolder', $folder->path, 'Membuat folder KMB "'.$folder->name.'"');
 
         return response()->json([
             'success' => true,
-            'message' => 'Folder "' . $folder->name . '" berhasil dibuat.',
+            'message' => 'Folder "'.$folder->name.'" berhasil dibuat.',
             'data' => $this->buildPayload($user),
         ], 201);
     }
@@ -452,11 +547,11 @@ class KmbArchiveController extends Controller
         ]);
 
         $archive->update(['status' => 'dipinjam']);
-        $this->logActivity($request, 'PEMINJAMAN_KMB', 'KmbLoan', $loan->loan_code, 'Peminjaman ' . $archive->archive_number . ' oleh ' . $loan->borrower_name);
+        $this->logActivity($request, 'PEMINJAMAN_KMB', 'KmbLoan', $loan->loan_code, 'Peminjaman '.$archive->archive_number.' oleh '.$loan->borrower_name);
 
         return response()->json([
             'success' => true,
-            'message' => 'Peminjaman ' . $loan->loan_code . ' berhasil dicatat.',
+            'message' => 'Peminjaman '.$loan->loan_code.' berhasil dicatat.',
             'data' => $this->buildPayload($user),
         ], 201);
     }
@@ -483,11 +578,11 @@ class KmbArchiveController extends Controller
         ]);
 
         $kmbLoan->archive?->update(['status' => 'tersedia']);
-        $this->logActivity($request, 'PENGEMBALIAN_KMB', 'KmbLoan', $kmbLoan->loan_code, 'Pengembalian arsip KMB - Kondisi: ' . $validated['return_condition']);
+        $this->logActivity($request, 'PENGEMBALIAN_KMB', 'KmbLoan', $kmbLoan->loan_code, 'Pengembalian arsip KMB - Kondisi: '.$validated['return_condition']);
 
         return response()->json([
             'success' => true,
-            'message' => 'Pengembalian ' . $kmbLoan->loan_code . ' berhasil dicatat.',
+            'message' => 'Pengembalian '.$kmbLoan->loan_code.' berhasil dicatat.',
             'data' => $this->buildPayload($user),
         ]);
     }
@@ -517,11 +612,11 @@ class KmbArchiveController extends Controller
             'email_verified_at' => now(),
         ]);
 
-        $this->logActivity($request, 'TAMBAH_USER_KMB', 'User', $newUser->username, 'Menambah pengguna KMB ' . $newUser->name);
+        $this->logActivity($request, 'TAMBAH_USER_KMB', 'User', $newUser->username, 'Menambah pengguna KMB '.$newUser->name);
 
         return response()->json([
             'success' => true,
-            'message' => 'Pengguna KMB ' . $newUser->name . ' berhasil ditambahkan.',
+            'message' => 'Pengguna KMB '.$newUser->name.' berhasil ditambahkan.',
             'data' => $this->buildPayload($admin),
         ], 201);
     }
@@ -530,8 +625,9 @@ class KmbArchiveController extends Controller
     {
         $mediaFilter = $request->query('media_type', 'all');
         $sectionFilter = $request->query('section', 'all');
+        $allowedSec = ArchivalCompliance::allowedClassifications(Auth::user(), 'kmb');
 
-        $query = KmbArchive::query()->with(['category', 'folder'])->latest('id');
+        $query = KmbArchive::query()->with(['category', 'folder'])->whereIn('security_classification', $allowedSec)->latest('id');
         if ($mediaFilter !== 'all' && array_key_exists($mediaFilter, KmbArchive::MEDIA_TYPES)) {
             $query->where('media_type', $mediaFilter);
         }
@@ -540,12 +636,12 @@ class KmbArchiveController extends Controller
         }
 
         return view('kmb.report-pdf', [
-            'generatedAt' => now()->format('d F Y, H:i') . ' WIT',
+            'generatedAt' => now()->format('d F Y, H:i').' WIT',
             'generatedBy' => Auth::user()?->name ?? 'Admin TVRI Maluku',
             'generatedRole' => Auth::user()?->role_label ?? 'Super Admin',
             'mediaFilter' => $mediaFilter,
             'sectionFilter' => $sectionFilter,
-            'analytics' => $this->buildAnalytics(),
+            'analytics' => $this->buildAnalytics($allowedSec),
             'archives' => $query->get(),
             'loans' => KmbLoan::query()->with('archive')->latest('id')->get(),
         ]);
@@ -563,7 +659,7 @@ class KmbArchiveController extends Controller
         $snapshot = [
             'system' => 'ARSIP AUDIO VISUAL BIDANG UNIT KERJA KMB TVRI MALUKU',
             'exported_at' => now()->toIso8601String(),
-            'exported_by' => $user->name . ' (' . $user->role_label . ')',
+            'exported_by' => $user->name.' ('.$user->role_label.')',
             'categories' => KmbCategory::all(),
             'folders' => KmbFolder::all(),
             'archives' => KmbArchive::all(),
@@ -573,18 +669,19 @@ class KmbArchiveController extends Controller
 
         return response()->streamDownload(function () use ($snapshot) {
             echo json_encode($snapshot, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-        }, 'backup-arsip-kmb-tvri-maluku-' . now()->format('Ymd-His') . '.json', [
+        }, 'backup-arsip-kmb-tvri-maluku-'.now()->format('Ymd-His').'.json', [
             'Content-Type' => 'application/json',
         ]);
     }
 
     private function buildPayload(User $user): array
     {
-        $archives = KmbArchive::query()->with(['category', 'folder'])->latest('id')->get()->map->toFrontendArray()->values();
+        $allowedSec = ArchivalCompliance::allowedClassifications($user, 'kmb');
+        $archives = KmbArchive::query()->with(['category', 'folder'])->whereIn('security_classification', $allowedSec)->latest('id')->get()->map->toFrontendArray()->values();
         $categories = KmbCategory::query()->withCount('archives')->orderBy('name')->get()->map->toFrontendArray()->values();
         $folders = KmbFolder::query()->withCount('archives')->orderBy('path')->get()->map->toFrontendArray()->values();
         $loans = KmbLoan::query()->with('archive')->latest('id')->get()->map->toFrontendArray()->values();
-        $logs = KmbActivityLog::query()->latest('id')->take(30)->get()->map->toFrontendArray()->values();
+        $logs = KmbActivityLog::query()->latest('id')->take(50)->get()->map->toFrontendArray()->values();
 
         $users = $user->canKmbAction('manage_users')
             ? User::query()->whereIn('role', array_keys(User::KMB_ROLES))->orderBy('id')->get()->map(fn (User $u) => [
@@ -605,6 +702,7 @@ class KmbArchiveController extends Controller
                 'role' => $user->kmb_role,
                 'role_label' => $user->role_label,
                 'permissions' => $user->kmbPermissions(),
+                'allowed_classifications' => $allowedSec,
             ],
             'archives' => $archives,
             'categories' => $categories,
@@ -612,7 +710,7 @@ class KmbArchiveController extends Controller
             'loans' => $loans,
             'logs' => $logs,
             'users' => $users,
-            'analytics' => $this->buildAnalytics(),
+            'analytics' => $this->buildAnalytics($allowedSec),
         ];
     }
 
@@ -642,17 +740,20 @@ class KmbArchiveController extends Controller
         ];
     }
 
-    private function buildAnalytics(): array
+    private function buildAnalytics(?array $allowedClassifications = null): array
     {
-        $archives = KmbArchive::query()->get();
+        $query = KmbArchive::query();
+        if ($allowedClassifications !== null) {
+            $query->whereIn('security_classification', $allowedClassifications);
+        }
+        $archives = $query->get();
 
+        $window = ArchivalCompliance::recentDateWindow(7);
         $growthLabels = [];
         $growthData = [];
-        for ($i = 5; $i >= 0; $i--) {
-            $d = now()->subDays($i);
-            $key = $d->format('Y-m-d');
-            $growthLabels[] = $d->format('d M');
-            $growthData[] = $archives->filter(fn (KmbArchive $a) => ($a->activity_date?->format('Y-m-d') ?? $a->created_at?->format('Y-m-d')) <= $key)->count();
+        foreach ($window['dates'] as $day) {
+            $growthLabels[] = $day['label'];
+            $growthData[] = $archives->filter(fn (KmbArchive $a) => ($a->activity_date?->format('Y-m-d') ?? $a->created_at?->format('Y-m-d')) <= $day['key'])->count();
         }
 
         $teamStats = $archives
@@ -670,6 +771,17 @@ class KmbArchiveController extends Controller
             }
         }
 
+        $retentionAttention = $archives->filter(function (KmbArchive $a): bool {
+            $eval = ArchivalCompliance::evaluateRetention(
+                $a->retention_until,
+                $a->publish_date ?? $a->activity_date ?? $a->created_at,
+                (int) ($a->active_retention_years ?? 2),
+                (int) ($a->inactive_retention_years ?? 3),
+            );
+
+            return $eval['needs_attention'];
+        })->count();
+
         return [
             'total_video' => $archives->where('media_type', 'video')->count(),
             'total_audio' => $archives->where('media_type', 'audio')->count(),
@@ -679,7 +791,12 @@ class KmbArchiveController extends Controller
             'recent_added' => $archives->filter(fn (KmbArchive $a) => $a->created_at && $a->created_at->gte(now()->subDays(7)))->count(),
             'total_storage_bytes' => (int) $archives->sum('file_size'),
             'active_loans' => KmbLoan::query()->where('status', 'dipinjam')->count(),
-            'growth_series' => ['labels' => $growthLabels, 'data' => $growthData],
+            'retention_attention_count' => $retentionAttention,
+            'growth_series' => [
+                'labels' => $growthLabels,
+                'data' => $growthData,
+                'range_label' => $window['range_label'],
+            ],
             'team_stats' => $teamStats,
             'activity_stats' => $activityStats,
         ];

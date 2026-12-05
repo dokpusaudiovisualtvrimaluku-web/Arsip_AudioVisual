@@ -156,8 +156,8 @@
                 <button onclick="switchPromoModule('bukti_tayang')" id="pnav-bukti_tayang" class="promo-nav-item"><i class="fas fa-circle-check fa-fw"></i> Bukti Tayang</button>
                 <button onclick="switchPromoModule('sirkulasi')" id="pnav-sirkulasi" class="promo-nav-item"><i class="fas fa-right-left fa-fw"></i> Peminjaman &amp; Pengembalian</button>
                 <button onclick="switchPromoModule('laporan')" id="pnav-laporan" class="promo-nav-item"><i class="fas fa-file-pdf fa-fw"></i> Laporan Arsip</button>
-                <button onclick="switchPromoModule('metadata')" id="pnav-metadata" class="promo-nav-item"><i class="fas fa-microchip fa-fw"></i> Meta Data</button>
-                <a href="https://drive.google.com/drive/folders/18Lv9eS9sqv17MATuiwZchftBy_E4tzP_" target="_blank" rel="noopener noreferrer" id="pnav-gdrive" class="promo-nav-item text-decoration-none"><i class="fab fa-google-drive fa-fw text-warning"></i> Data Materi Audio-Vidio <i class="fas fa-arrow-up-right-from-square ms-auto" style="font-size:10px; opacity:0.75;"></i></a>
+                <button onclick="switchPromoModule('metadata')" id="pnav-metadata" class="promo-nav-item"><i class="fas fa-microchip fa-fw"></i> Metadata</button>
+                <a href="https://drive.google.com/drive/folders/18Lv9eS9sqv17MATuiwZchftBy_E4tzP_" target="_blank" rel="noopener noreferrer" id="pnav-gdrive" class="promo-nav-item text-decoration-none"><i class="fab fa-google-drive fa-fw text-warning"></i> Data Materi Audio-Visual <i class="fas fa-arrow-up-right-from-square ms-auto" style="font-size:10px; opacity:0.75;"></i></a>
                 <button onclick="switchPromoModule('pengguna')" id="pnav-pengguna" class="promo-nav-item"><i class="fas fa-users-gear fa-fw"></i> Manajemen Pengguna</button>
             </div>
 
@@ -186,9 +186,9 @@
                     <button onclick="switchPromoModule('pencarian')" class="btn btn-sm btn-light border d-none d-md-inline-flex align-items-center gap-1">
                         <i class="fas fa-search text-navy"></i> <span class="small">Cari Materi</span>
                     </button>
-                    <button onclick="openPromoPdfReport()" class="btn btn-sm btn-tvri-red d-none d-sm-inline-flex align-items-center gap-1">
-                        <i class="fas fa-file-pdf"></i> <span class="small fw-bold">PDF</span>
-                    </button>
+                    <a href="https://drive.google.com/drive/folders/18Lv9eS9sqv17MATuiwZchftBy_E4tzP_" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red d-none d-sm-inline-flex align-items-center gap-1">
+                        <i class="fas fa-file-pdf"></i> <span class="small fw-bold">Data Digital Promo</span>
+                    </a>
                     <button data-bs-toggle="modal" data-bs-target="#modalPromoSwitchRole" class="btn btn-sm btn-light border d-flex align-items-center gap-2 text-start">
                         <i class="fas fa-user-shield text-navy"></i>
                         <div class="d-none d-md-block lh-1">

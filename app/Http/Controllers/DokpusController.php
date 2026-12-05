@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Archive;
 use App\Models\LiveChat;
+use App\Support\ArchivalCompliance;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 
@@ -12,13 +13,26 @@ class DokpusController extends Controller
     public function index(): View
     {
         $isAuthenticated = Auth::check();
+        $allowedClassifications = ArchivalCompliance::allowedClassifications(Auth::user(), 'dokpus');
 
         $archives = $isAuthenticated
-            ? Archive::query()->latest('id')->get()->map->toFrontendArray()->values()
+            ? Archive::query()
+                ->whereIn('security_classification', $allowedClassifications)
+                ->latest('id')
+                ->get()
+                ->map
+                ->toFrontendArray()
+                ->values()
             : collect();
 
         $bookmarks = $isAuthenticated
-            ? Auth::user()->bookmarkedArchives()->get()->map->toFrontendArray()->values()
+            ? Auth::user()
+                ->bookmarkedArchives()
+                ->whereIn('security_classification', $allowedClassifications)
+                ->get()
+                ->map
+                ->toFrontendArray()
+                ->values()
             : collect();
 
         $liveChats = $isAuthenticated

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ArchivalCompliance;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,11 +28,14 @@ class BroadcastProgram extends Model
     ];
 
     public const FORMATS = ['Live', 'Tapping', 'Semi-Live'];
+
     public const PRIORITIES = ['tinggi', 'normal', 'rendah'];
+
     public const QC_STATUSES = ['menunggu', 'revisi', 'lulus'];
 
     protected $fillable = [
         'code',
+        'classification_code',
         'title',
         'category',
         'format_type',
@@ -42,10 +46,16 @@ class BroadcastProgram extends Model
         'editor_name',
         'team_lead_name',
         'studio_location',
+        'copyright_license',
         'duration_minutes',
         'target_air_date',
         'production_date',
         'qc_status',
+        'security_classification',
+        'active_retention_years',
+        'inactive_retention_years',
+        'retention_until',
+        'final_disposition',
         'qc_notes',
         'concept_notes',
         'crew_notes',
@@ -58,9 +68,12 @@ class BroadcastProgram extends Model
         return [
             'target_air_date' => 'date:Y-m-d',
             'production_date' => 'date:Y-m-d',
+            'retention_until' => 'date:Y-m-d',
             'progress' => 'integer',
             'duration_minutes' => 'integer',
             'budget_estimate' => 'integer',
+            'active_retention_years' => 'integer',
+            'inactive_retention_years' => 'integer',
         ];
     }
 
@@ -86,7 +99,13 @@ class BroadcastProgram extends Model
 
     public function toFrontendArray(): array
     {
-        return [
+        $compliance = ArchivalCompliance::metadataPayload(
+            $this,
+            $this->target_air_date ?? $this->production_date ?? $this->created_at,
+            'PR.01',
+        );
+
+        return array_merge([
             'id' => $this->id,
             'code' => $this->code,
             'title' => $this->title,
@@ -112,6 +131,8 @@ class BroadcastProgram extends Model
             'documents_count' => $this->documents_count ?? $this->documents()->count(),
             'evaluations_count' => $this->evaluations_count ?? $this->evaluations()->count(),
             'updated_at' => $this->updated_at?->format('Y-m-d H:i'),
-        ];
+        ], $compliance, [
+            'responsible_person' => $this->producer_name,
+        ]);
     }
 }

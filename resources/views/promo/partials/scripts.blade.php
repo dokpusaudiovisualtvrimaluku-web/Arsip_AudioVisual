@@ -235,6 +235,11 @@
         const a = PROMO_STATE.analytics || {};
         if (typeof Chart === 'undefined') return;
 
+        const gRangeEl = document.getElementById('prm-chart-growth-range');
+        if (gRangeEl && a.growth_series?.range_label) {
+            gRangeEl.textContent = a.growth_series.range_label;
+        }
+
         const g = document.getElementById('prm-chart-growth');
         if (g) {
             if (prmChartGrowth) prmChartGrowth.destroy();
@@ -451,28 +456,43 @@
         }
 
         const rows = [
-            ['Nomor Arsip', a.archive_number],
-            ['Kategori Promo', a.category_name],
-            ['Kampanye Promosi', a.campaign_name],
-            ['Kanal Distribusi', a.distribution_channel],
-            ['Tanggal Produksi', a.production_date || '-'],
-            ['Periode Tayang', `${a.broadcast_start_date || '-'} s/d ${a.broadcast_end_date || '-'}`],
-            ['Tim Kreatif', a.creative_team],
-            ['Produser Promo', a.producer_name],
-            ['Editor / Kamerawan', `${a.editor_name || '-'} / ${a.cameraman_name || '-'}`],
-            ['Desainer Grafis', a.designer_name || '-'],
-            ['Lokasi Produksi', a.production_location || '-'],
-            ['Mitra / Klien', a.client_partner || '-'],
-            ['Format / Resolusi', `${a.file_format} • ${a.resolution || '1920 × 1080'}`],
-            ['Durasi / Ukuran', `${a.media_duration || '-'} (${fmtBytes(a.file_size)})`],
-            ['Catatan', a.notes || '-'],
-            ['Folder Arsip', a.folder_path],
+            ['Nomor Arsip', esc(a.archive_number)],
+            ['Kode Klasifikasi', `<span class="font-monospace fw-bold">${esc(a.classification_code || 'PM.01')}</span>`],
+            ['Kategori Promo', esc(a.category_name)],
+            ['Kampanye Promosi', esc(a.campaign_name)],
+            ['Kanal Distribusi', esc(a.distribution_channel)],
+            ['Tanggal Produksi', esc(a.production_date || '-')],
+            ['Periode Tayang', esc(`${a.broadcast_start_date || '-'} s/d ${a.broadcast_end_date || '-'}`)],
+            ['Tim Kreatif / Produser', esc(`${a.creative_team} • ${a.producer_name}`)],
+            ['Penanggung Jawab', esc(a.responsible_person || a.producer_name || '-')],
+            ['Editor / Kamerawan / Desainer', esc(`${a.editor_name || '-'} / ${a.cameraman_name || '-'} / ${a.designer_name || '-'}`)],
+            ['Lokasi / Mitra', esc(`${a.production_location || '-'} • ${a.client_partner || '-'}`)],
+            ['Format / Resolusi / Durasi', esc(`${a.file_format} • ${a.resolution || '1920 × 1080'} • ${a.media_duration || '-'} (${fmtBytes(a.file_size)})`)],
+            ['Klasifikasi Keamanan', `<span class="badge ${a.security_classification === 'biasa' ? 'text-bg-success' : 'text-bg-danger'}">${esc(a.security_classification_label || 'Biasa / Terbuka')}</span>`],
+            ['Retensi JRA (Aktif/Inaktif)', `${esc(a.active_retention_years ?? 1)} thn / ${esc(a.inactive_retention_years ?? 2)} thn (s/d ${esc(a.retention_until || '-')}) <span class="badge text-bg-${esc(a.retention_badge || 'success')} ms-1">${esc(a.retention_phase_label || 'Retensi Aktif')}</span>`],
+            ['Nasib Akhir Arsip', `<span class="badge text-bg-secondary">${esc(a.final_disposition_label || 'Musnah')}</span>`],
+            ['Hak Cipta / Lisensi', esc(a.copyright_license || 'Hak Cipta LPP TVRI Stasiun Maluku')],
+            ['Integritas SHA-256', a.file_checksum ? `<span class="font-monospace text-success" title="${esc(a.file_checksum)}">${esc(a.file_checksum_short)}</span>${a.checksum_verified_at ? ' <small class="text-muted">(' + esc(a.checksum_verified_at) + ')</small>' : ''}` : '<span class="text-muted">Tautan eksternal / belum dihitung</span>'],
+            ['Catatan & Folder', esc(`${a.notes || '-'} (${a.folder_path})`)],
         ];
-        document.getElementById('pdet-meta').innerHTML = rows.map(r => `<tr><th class="text-navy" style="width:42%;">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('');
+        document.getElementById('pdet-meta').innerHTML = rows.map(r => `<tr><th class="text-navy" style="width:42%;">${esc(r[0])}</th><td>${r[1]}</td></tr>`).join('');
+
+        const auditBox = document.getElementById('pdet-integrity-audit-box');
+        if (auditBox) {
+            const itemLogs = (PROMO_STATE.logs || []).filter(l => l.target_label === a.archive_number).slice(0, 6);
+            auditBox.classList.remove('d-none');
+            auditBox.innerHTML = `
+                <div class="p-2.5 bg-light rounded border small">
+                    <div class="fw-bold text-navy mb-1"><i class="fas fa-shield-halved text-danger me-1"></i> Jejak Audit Arsip (${itemLogs.length})</div>
+                    ${itemLogs.length ? itemLogs.map(l => `<div class="border-top pt-1 mt-1" style="font-size:11px;"><span class="font-monospace text-muted">${esc(l.created_at)}</span> • <strong>${esc(l.user_name)}</strong> <span class="badge bg-navy-subtle text-navy border">${esc(l.action)}</span> — ${esc(l.details)}</div>`).join('') : '<div class="text-muted" style="font-size:11px;">Belum ada riwayat akses spesifik untuk arsip ini.</div>'}
+                </div>
+            `;
+        }
 
         let btns = '';
         if (a.google_drive_url) btns += `<a href="${esc(a.google_drive_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-warning text-dark fw-semibold"><i class="fab fa-google-drive me-1"></i> Google Drive</a>`;
-        if (a.media_url) btns += `<a href="${esc(a.media_url)}" target="_blank" class="btn btn-sm btn-tvri-navy"><i class="fas fa-download me-1"></i> Unduh / Buka Media</a>`;
+        if (a.media_url) btns += `<a href="${esc(a.media_url)}?download=1" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-navy"><i class="fas fa-download me-1"></i> Unduh Media</a>`;
+        btns += `<button type="button" onclick="verifyPromoArchiveIntegrity(${a.id})" class="btn btn-sm btn-outline-success"><i class="fas fa-fingerprint me-1"></i> Verifikasi SHA-256</button>`;
         if (hasPromoPerm('upload_archive')) btns += `<button onclick="bootstrap.Modal.getInstance(document.getElementById('modalPromoDetail'))?.hide(); openPromoMetadataModal(${a.id});" class="btn btn-sm btn-outline-primary"><i class="fas fa-pen me-1"></i> Edit Metadata</button>`;
         if (hasPromoPerm('delete_archive') || (PROMO_STATE.user && PROMO_STATE.user.id === a.uploaded_by)) {
             btns += `<button onclick="deletePromoArchive(${a.id})" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash me-1"></i> Hapus</button>`;
@@ -729,6 +749,7 @@
                 <td class="font-monospace" style="font-size:11px;">
                     <div>${esc(item.file_format)} • ${esc(item.resolution || '1920 × 1080')}</div>
                     <small class="text-muted">${esc(item.media_duration || '-')} • ${fmtBytes(item.file_size)}</small>
+                    <div class="mt-1"><span class="badge ${item.security_classification === 'biasa' ? 'text-bg-success' : 'text-bg-danger'}" style="font-size:9px;">${esc(item.security_classification_label || 'Biasa')}</span> <span class="badge text-bg-${esc(item.retention_badge || 'secondary')}" style="font-size:9px;">${esc(item.final_disposition_label || 'Musnah')}</span></div>
                 </td>
                 <td style="font-size:11px;">
                     <div>${esc(item.creative_team)}</div>
@@ -789,6 +810,13 @@
             document.getElementById('pm-preview-url').value = item.external_media_url || '';
             document.getElementById('pm-keywords').value = item.keywords || '';
             document.getElementById('pm-status').value = item.status || 'tayang_aktif';
+            document.getElementById('pm-classification-code').value = item.classification_code || '';
+            document.getElementById('pm-security-class').value = item.security_classification || 'biasa';
+            document.getElementById('pm-final-disposition').value = item.final_disposition || 'musnah';
+            document.getElementById('pm-retention-active').value = item.active_retention_years ?? 1;
+            document.getElementById('pm-retention-inactive').value = item.inactive_retention_years ?? 2;
+            document.getElementById('pm-copyright').value = item.copyright_license || 'Hak Cipta LPP TVRI Stasiun Maluku';
+            document.getElementById('pm-responsible').value = item.responsible_person || '';
             document.getElementById('pm-notes').value = item.notes || '';
         } else {
             document.getElementById('pmeta-modal-title').textContent = 'INPUT METADATA MATERI PROMOSI';
@@ -832,6 +860,13 @@
             external_media_url: document.getElementById('pm-preview-url').value.trim() || null,
             keywords: document.getElementById('pm-keywords').value.trim() || null,
             status: document.getElementById('pm-status').value,
+            classification_code: document.getElementById('pm-classification-code')?.value.trim() || null,
+            security_classification: document.getElementById('pm-security-class')?.value || 'biasa',
+            final_disposition: document.getElementById('pm-final-disposition')?.value || 'musnah',
+            active_retention_years: Number(document.getElementById('pm-retention-active')?.value || 1),
+            inactive_retention_years: Number(document.getElementById('pm-retention-inactive')?.value || 2),
+            copyright_license: document.getElementById('pm-copyright')?.value.trim() || null,
+            responsible_person: document.getElementById('pm-responsible')?.value.trim() || null,
             notes: document.getElementById('pm-notes').value.trim() || null,
         };
 
@@ -888,6 +923,13 @@
         fd.append('client_partner', document.getElementById('pup-client').value.trim());
         fd.append('media_duration', document.getElementById('pup-duration').value.trim());
         fd.append('file_format', document.getElementById('pup-format').value.trim());
+        fd.append('classification_code', document.getElementById('pup-classification-code')?.value.trim() || '');
+        fd.append('security_classification', document.getElementById('pup-security-class')?.value || 'biasa');
+        fd.append('final_disposition', document.getElementById('pup-final-disposition')?.value || 'musnah');
+        fd.append('active_retention_years', document.getElementById('pup-retention-active')?.value || '1');
+        fd.append('inactive_retention_years', document.getElementById('pup-retention-inactive')?.value || '2');
+        fd.append('copyright_license', document.getElementById('pup-copyright')?.value.trim() || '');
+        fd.append('responsible_person', document.getElementById('pup-responsible')?.value.trim() || '');
         fd.append('keywords', document.getElementById('pup-keywords').value.trim());
         fd.append('description', document.getElementById('pup-desc').value.trim());
         if (document.getElementById('pup-external-url').value.trim()) fd.append('external_media_url', document.getElementById('pup-external-url').value.trim());
@@ -905,6 +947,32 @@
             notifyPromo(json.message);
             switchPromoModule('dashboard');
         } catch (err) { notifyPromo(err.message, true); } finally { btn.disabled = false; }
+    }
+
+    async function verifyPromoArchiveIntegrity(id) {
+        try {
+            const res = await fetch(`${PROMO_ROUTES.archivesBase}/${id}/verify`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getPromoCsrf() },
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal memverifikasi integritas file.');
+            const idx = (PROMO_STATE.archives || []).findIndex(x => x.id === id);
+            if (idx > -1 && json.archive) PROMO_STATE.archives[idx] = json.archive;
+            notifyPromo(`Integritas: ${json.verification.label}`, json.verification.status === 'corrupted' || json.verification.status === 'missing');
+            openPromoDetail(id);
+            const auditBox = document.getElementById('pdet-integrity-audit-box');
+            if (auditBox && Array.isArray(json.audit_logs)) {
+                auditBox.innerHTML = `
+                    <div class="p-2.5 bg-light rounded border small">
+                        <div class="fw-bold text-navy mb-1"><i class="fas fa-shield-halved text-success me-1"></i> Hasil Verifikasi: ${esc(json.verification.label)}</div>
+                        ${json.verification.actual ? `<div class="font-monospace text-muted mb-1" style="font-size:10px;">SHA-256: ${esc(json.verification.actual)}</div>` : ''}
+                        <div class="fw-bold text-navy mt-2 mb-1">Jejak Audit Arsip (${json.audit_logs.length})</div>
+                        ${json.audit_logs.map(l => `<div class="border-top pt-1 mt-1" style="font-size:11px;"><span class="font-monospace text-muted">${esc(l.created_at)}</span> • <strong>${esc(l.user_name)}</strong> <span class="badge bg-navy-subtle text-navy border">${esc(l.action)}</span> — ${esc(l.details)}</div>`).join('')}
+                    </div>
+                `;
+            }
+        } catch (err) { notifyPromo(err.message, true); }
     }
 
     async function deletePromoArchive(id) {

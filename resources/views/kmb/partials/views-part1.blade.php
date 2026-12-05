@@ -94,7 +94,7 @@
                         <h6 class="mb-0 fw-bold text-navy"><i class="fas fa-chart-area text-danger me-2"></i>Grafik Pertumbuhan Arsip KMB</h6>
                         <small class="text-muted">Akumulasi aset audiovisual Bidang Unit Kerja KMB</small>
                     </div>
-                    <span class="badge text-bg-light border">Database Live</span>
+                    <span id="kmb-chart-growth-range" class="badge text-bg-light border">Database Live</span>
                 </div>
                 <div class="card-body" style="height:260px;">
                     <canvas id="kmb-chart-growth"></canvas>

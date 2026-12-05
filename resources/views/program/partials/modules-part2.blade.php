@@ -227,6 +227,35 @@
                         <input type="url" id="doc-external-url" placeholder="https://..." class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
                     </div>
 
+                    <div class="md:col-span-3">
+                        <label class="block font-semibold text-slate-700 mb-1">Kode Klasifikasi Arsip</label>
+                        <input type="text" id="doc-classification-code" placeholder="PR.02.01" class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 font-mono outline-none focus:border-[#005aa9]">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block font-semibold text-slate-700 mb-1">Klasifikasi Keamanan</label>
+                        <select id="doc-security-class" class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
+                            @foreach($securityClassifications as $k => $lbl)
+                                <option value="{{ $k }}">{{ $lbl }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block font-semibold text-slate-700 mb-1">Retensi Aktif (Thn)</label>
+                        <input type="number" id="doc-retention-active" min="0" max="100" value="2" class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block font-semibold text-slate-700 mb-1">Retensi Inaktif (Thn)</label>
+                        <input type="number" id="doc-retention-inactive" min="0" max="100" value="3" class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block font-semibold text-slate-700 mb-1">Nasib Akhir</label>
+                        <select id="doc-final-disposition" class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
+                            @foreach($finalDispositions as $k => $lbl)
+                                <option value="{{ $k }}" {{ $k === 'dinilai_kembali' ? 'selected' : '' }}>{{ $lbl }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
                     <div class="md:col-span-12">
                         <label class="block font-semibold text-slate-700 mb-1">Deskripsi / Catatan Dokumen Program</label>
                         <textarea id="doc-notes" rows="3" placeholder="Uraian lengkap isi dokumen, versi rundown, atau catatan produksi program..." class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]"></textarea>
@@ -344,6 +373,9 @@
                 <a href="https://drive.google.com/drive/folders/1R11zClRK82RG12eFRsO9Hv0RCKFQLHM9" target="_blank" rel="noopener noreferrer" class="bg-red-600 hover:bg-red-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition-all shadow-md flex items-center gap-1.5">
                     <i class="fas fa-file-pdf"></i> Data Materi Digital
                 </a>
+                <a href="https://www.youtube.com/@pusatdatatvrimaluku" target="_blank" rel="noopener noreferrer" class="bg-red-700 hover:bg-red-600 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition-all shadow-md flex items-center gap-1.5">
+                    <i class="fab fa-youtube"></i> YouTube
+                </a>
             </div>
         </div>
 
@@ -453,6 +485,40 @@
                 <div>
                     <label class="block font-semibold text-blue-200 mb-1">Ketua Tim</label>
                     <input type="text" id="prg-team-lead" value="Siti Rahma Pelupessy" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Kode Klasifikasi Arsip</label>
+                    <input type="text" id="prg-classification-code" placeholder="PR.01.01" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white font-mono outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Klasifikasi Keamanan (Perdir 3/2022)</label>
+                    <select id="prg-security-class" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                        @foreach($securityClassifications as $k => $lbl)
+                            <option value="{{ $k }}">{{ $lbl }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-semibold text-blue-200 mb-1">Retensi Aktif (Thn)</label>
+                        <input type="number" id="prg-retention-active" min="0" max="100" value="2" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-blue-200 mb-1">Retensi Inaktif (Thn)</label>
+                        <input type="number" id="prg-retention-inactive" min="0" max="100" value="3" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Nasib Akhir Arsip (JRA)</label>
+                    <select id="prg-final-disposition" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                        @foreach($finalDispositions as $k => $lbl)
+                            <option value="{{ $k }}" {{ $k === 'permanen' ? 'selected' : '' }}>{{ $lbl }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block font-semibold text-blue-200 mb-1">Hak Cipta / Lisensi</label>
+                    <input type="text" id="prg-copyright" value="Hak Cipta LPP TVRI Stasiun Maluku" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
                 </div>
                 <div class="md:col-span-2">
                     <label class="block font-semibold text-blue-200 mb-1">Konsep &amp; Ringkasan Program</label>

@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ArchiveAuditLog;
 use App\Models\NewsActivityLog;
 use App\Models\NewsArchive;
 use App\Models\NewsCategory;
 use App\Models\NewsFolder;
 use App\Models\NewsLoan;
 use App\Models\User;
+use App\Support\ArchivalCompliance;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,6 +35,8 @@ class NewsArchiveController extends Controller
             'mediaTypes' => NewsArchive::MEDIA_TYPES,
             'sectionsList' => NewsArchive::SECTIONS,
             'statusesList' => NewsArchive::STATUSES,
+            'securityClassifications' => ArchivalCompliance::SECURITY_CLASSIFICATIONS,
+            'finalDispositions' => ArchivalCompliance::FINAL_DISPOSITIONS,
         ]);
     }
 
@@ -53,11 +57,11 @@ class NewsArchiveController extends Controller
         $request->session()->regenerate();
         $user = Auth::user();
 
-        $this->logActivity($request, 'LOGIN_NEWSROOM', 'User', $user->username, 'Masuk ke Newsroom Digital Archive sebagai ' . $user->role_label);
+        $this->logActivity($request, 'LOGIN_NEWSROOM', 'User', $user->username, 'Masuk ke Newsroom Digital Archive sebagai '.$user->role_label);
 
         return response()->json([
             'success' => true,
-            'message' => 'Selamat datang, ' . $user->name . ' (' . $user->role_label . ').',
+            'message' => 'Selamat datang, '.$user->name.' ('.$user->role_label.').',
             'csrf_token' => csrf_token(),
             'data' => $this->buildPayload($user),
         ]);
@@ -92,20 +96,70 @@ class NewsArchiveController extends Controller
     public function streamPrivateMedia(Request $request, NewsArchive $newsArchive): BinaryFileResponse|JsonResponse
     {
         $user = Auth::user();
-        if ($newsArchive->is_restricted && ! $user->canNewsAction('view_restricted')) {
-            return $this->forbiddenResponse('Akses ditolak: Arsip investigasi/terbatas hanya untuk pimpinan & admin arsip.');
+        $secClass = $newsArchive->security_classification ?: ($newsArchive->is_restricted ? 'terbatas' : 'biasa');
+
+        if (($newsArchive->is_restricted && ! $user->canNewsAction('view_restricted')) || ! ArchivalCompliance::canAccess($user, $secClass, 'berita')) {
+            $this->logActivity($request, 'AKSES_DITOLAK', 'NewsArchive', $newsArchive->archive_number, 'Percobaan akses media ditolak (klasifikasi: '.$secClass.').');
+            ArchiveAuditLog::record($request, 'berita', 'AKSES_DITOLAK', 'NewsArchive', $newsArchive->id, $newsArchive->archive_number, 'Akses media privat ditolak sesuai Perdir TVRI No. 3/2022.', $secClass);
+
+            return $this->forbiddenResponse('Akses ditolak: Arsip berklasifikasi '.(ArchivalCompliance::SECURITY_CLASSIFICATIONS[$secClass] ?? $secClass).' memerlukan otorisasi khusus.');
         }
 
         if (! $newsArchive->media_path || ! Storage::disk('local')->exists($newsArchive->media_path)) {
             return response()->json(['success' => false, 'message' => 'File media tidak ditemukan di penyimpanan privat.'], 404);
         }
 
+        $action = $request->boolean('download') ? 'UNDUH_MEDIA' : 'LIHAT_MEDIA';
+        $this->logActivity($request, $action, 'NewsArchive', $newsArchive->archive_number, ($action === 'UNDUH_MEDIA' ? 'Mengunduh' : 'Mengakses/memutar').' media arsip "'.$newsArchive->title.'"');
+        ArchiveAuditLog::record($request, 'berita', $action, 'NewsArchive', $newsArchive->id, $newsArchive->archive_number, 'Akses media privat arsip "'.$newsArchive->title.'"', $secClass);
+
         $fullPath = Storage::disk('local')->path($newsArchive->media_path);
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
 
         return response()->file($fullPath, [
             'Content-Type' => $newsArchive->mime_type ?: 'application/octet-stream',
-            'Content-Disposition' => 'inline; filename="' . ($newsArchive->original_filename ?: basename($fullPath)) . '"',
+            'Content-Disposition' => $disposition.'; filename="'.($newsArchive->original_filename ?: basename($fullPath)).'"',
             'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function verifyArchiveIntegrity(Request $request, NewsArchive $newsArchive): JsonResponse
+    {
+        $user = Auth::user();
+        $secClass = $newsArchive->security_classification ?: ($newsArchive->is_restricted ? 'terbatas' : 'biasa');
+
+        if (($newsArchive->is_restricted && ! $user->canNewsAction('view_restricted')) || ! ArchivalCompliance::canAccess($user, $secClass, 'berita')) {
+            return $this->forbiddenResponse('Akses ditolak untuk memverifikasi integritas arsip ini.');
+        }
+
+        $verification = ArchivalCompliance::verifyIntegrity('local', $newsArchive->media_path, $newsArchive->file_checksum);
+
+        if ($verification['status'] === 'generated' && $verification['actual']) {
+            $newsArchive->update([
+                'file_checksum' => $verification['actual'],
+                'checksum_verified_at' => now(),
+            ]);
+        } elseif ($verification['matched']) {
+            $newsArchive->update(['checksum_verified_at' => now()]);
+        }
+
+        $this->logActivity($request, 'VERIFIKASI_CHECKSUM', 'NewsArchive', $newsArchive->archive_number, 'Verifikasi integritas SHA-256: '.$verification['label']);
+        ArchiveAuditLog::record($request, 'berita', 'VERIFIKASI_CHECKSUM', 'NewsArchive', $newsArchive->id, $newsArchive->archive_number, $verification['label'], $secClass);
+
+        $itemLogs = NewsActivityLog::query()
+            ->where('target_label', $newsArchive->archive_number)
+            ->latest('id')
+            ->take(15)
+            ->get()
+            ->map
+            ->toFrontendArray()
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'verification' => $verification,
+            'archive' => $newsArchive->fresh()->load(['category', 'folder'])->toFrontendArray(),
+            'audit_logs' => $itemLogs,
         ]);
     }
 
@@ -113,7 +167,7 @@ class NewsArchiveController extends Controller
     {
         $user = Auth::user();
         if (! $user->canNewsAction('upload_archive')) {
-            return $this->forbiddenResponse('Jabatan Anda (' . $user->role_label . ') tidak memiliki izin mengunggah arsip berita.');
+            return $this->forbiddenResponse('Jabatan Anda ('.$user->role_label.') tidak memiliki izin mengunggah arsip berita.');
         }
 
         $validated = $request->validate([
@@ -137,6 +191,15 @@ class NewsArchiveController extends Controller
             'keywords' => ['nullable', 'string', 'max:1000'],
             'status' => ['nullable', Rule::in(array_keys(NewsArchive::STATUSES))],
             'is_restricted' => ['nullable', 'boolean'],
+            'classification_code' => ['nullable', 'string', 'max:40'],
+            'resolution' => ['nullable', 'string', 'max:60'],
+            'copyright_license' => ['nullable', 'string', 'max:180'],
+            'responsible_person' => ['nullable', 'string', 'max:120'],
+            'security_classification' => ['nullable', Rule::in(array_keys(ArchivalCompliance::SECURITY_CLASSIFICATIONS))],
+            'active_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'inactive_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'retention_until' => ['nullable', 'date'],
+            'final_disposition' => ['nullable', Rule::in(array_keys(ArchivalCompliance::FINAL_DISPOSITIONS))],
             'thumbnail_url' => ['nullable', 'string', 'max:2048'],
             'external_media_url' => ['nullable', 'url', 'max:2048'],
             'media_file' => ['nullable', 'file', 'max:102400'],
@@ -148,15 +211,21 @@ class NewsArchiveController extends Controller
             return $this->forbiddenResponse('Jabatan Kamerawan hanya diperbolehkan mengunggah arsip Video dan Foto liputan.');
         }
 
-        $isRestricted = (bool) ($validated['is_restricted'] ?? false) || $validated['archive_section'] === 'investigasi';
-        if ($isRestricted && ! $user->canNewsAction('view_restricted')) {
-            return $this->forbiddenResponse('Hanya Super Admin, Kepala Unit Berita, Admin Redaksi, atau Admin Arsip yang dapat mengunggah arsip investigasi terbatas.');
+        $securityClass = $validated['security_classification']
+            ?? (((bool) ($validated['is_restricted'] ?? false) || $validated['archive_section'] === 'investigasi') ? 'terbatas' : 'biasa');
+        $isRestricted = (bool) ($validated['is_restricted'] ?? false)
+            || $validated['archive_section'] === 'investigasi'
+            || $securityClass !== 'biasa';
+
+        if (($isRestricted && ! $user->canNewsAction('view_restricted')) || ! ArchivalCompliance::canAccess($user, $securityClass, 'berita')) {
+            return $this->forbiddenResponse('Jabatan Anda tidak berwenang mengunggah arsip berklasifikasi '.(ArchivalCompliance::SECURITY_CLASSIFICATIONS[$securityClass] ?? $securityClass).'.');
         }
 
         $mediaPath = null;
         $fileSize = 0;
         $origName = null;
         $mimeType = null;
+        $fileChecksum = null;
         $fileFormat = strtoupper($validated['file_format'] ?? match ($validated['media_type']) {
             'video' => 'MP4',
             'audio' => 'MP3',
@@ -167,10 +236,11 @@ class NewsArchiveController extends Controller
         // Pisahkan file media ke private storage (di luar folder public/)
         if ($request->hasFile('media_file')) {
             $file = $request->file('media_file');
-            $mediaPath = $file->store('news-archives/' . date('Y/m'), 'local');
+            $mediaPath = $file->store('news-archives/'.date('Y/m'), 'local');
             $fileSize = $file->getSize() ?: 0;
             $origName = $file->getClientOriginalName();
             $mimeType = $file->getMimeType();
+            $fileChecksum = ArchivalCompliance::computeChecksum('local', $mediaPath);
             $ext = strtoupper($file->getClientOriginalExtension());
             if ($ext !== '') {
                 $fileFormat = $ext;
@@ -180,7 +250,7 @@ class NewsArchiveController extends Controller
         $thumbnailUrl = $validated['thumbnail_url'] ?? null;
         if ($request->hasFile('thumbnail_file')) {
             $thumbStored = $request->file('thumbnail_file')->store('news-thumbnails', 'public');
-            $thumbnailUrl = '/storage/' . $thumbStored;
+            $thumbnailUrl = '/storage/'.$thumbStored;
         }
 
         $categoryId = $validated['news_category_id'] ?? null;
@@ -211,15 +281,24 @@ class NewsArchiveController extends Controller
         }
 
         $archiveNumber = $this->generateArchiveNumber($validated['archive_section']);
+        $coverageDate = $validated['coverage_date'] ?? now()->format('Y-m-d');
+        $activeYears = (int) ($validated['active_retention_years'] ?? 2);
+        $inactiveYears = (int) ($validated['inactive_retention_years'] ?? 3);
+        $retentionUntil = $validated['retention_until'] ?? ArchivalCompliance::computeRetentionUntil(
+            $validated['broadcast_date'] ?? $coverageDate,
+            $activeYears,
+            $inactiveYears,
+        );
 
         $archive = NewsArchive::create([
             'archive_number' => $archiveNumber,
+            'classification_code' => ! empty($validated['classification_code']) ? trim($validated['classification_code']) : 'BR.01.01',
             'title' => $validated['title'],
             'news_category_id' => $categoryId,
             'news_folder_id' => $folderId,
             'media_type' => $validated['media_type'],
             'archive_section' => $validated['archive_section'],
-            'coverage_date' => $validated['coverage_date'] ?? now()->format('Y-m-d'),
+            'coverage_date' => $coverageDate,
             'production_date' => $validated['production_date'] ?? null,
             'broadcast_date' => $validated['broadcast_date'] ?? null,
             'reporter_name' => $validated['reporter_name'],
@@ -230,15 +309,25 @@ class NewsArchiveController extends Controller
             'media_duration' => $validated['media_duration'] ?? ($validated['media_type'] === 'foto' || $validated['media_type'] === 'dokumen' ? '-' : '00:00'),
             'file_format' => $fileFormat,
             'file_size' => $fileSize,
+            'resolution' => ! empty($validated['resolution']) ? $validated['resolution'] : '1920 × 1080',
+            'copyright_license' => ! empty($validated['copyright_license']) ? $validated['copyright_license'] : 'Hak Cipta LPP TVRI Stasiun Maluku',
+            'responsible_person' => ! empty($validated['responsible_person']) ? $validated['responsible_person'] : $validated['reporter_name'],
             'description' => $validated['description'],
             'keywords' => $validated['keywords'] ?? null,
             'status' => $isRestricted ? 'terbatas' : ($validated['status'] ?? 'tersedia'),
             'is_restricted' => $isRestricted,
+            'security_classification' => $securityClass,
+            'active_retention_years' => $activeYears,
+            'inactive_retention_years' => $inactiveYears,
+            'retention_until' => $retentionUntil,
+            'final_disposition' => $validated['final_disposition'] ?? 'permanen',
             'thumbnail_url' => $thumbnailUrl,
             'media_path' => $mediaPath,
             'external_media_url' => $validated['external_media_url'] ?? null,
             'original_filename' => $origName,
             'mime_type' => $mimeType,
+            'file_checksum' => $fileChecksum,
+            'checksum_verified_at' => $fileChecksum ? now() : null,
             'uploaded_by' => $user->id,
         ]);
 
@@ -247,12 +336,12 @@ class NewsArchiveController extends Controller
             $isRestricted ? 'UPLOAD_INVESTIGASI' : 'UPLOAD_ARSIP',
             'NewsArchive',
             $archive->archive_number,
-            'Mengunggah arsip "' . $archive->title . '" (' . $archive->file_format . ')'
+            'Mengunggah arsip "'.$archive->title.'" ('.$archive->file_format.')'
         );
 
         return response()->json([
             'success' => true,
-            'message' => 'Arsip ' . $archive->archive_number . ' berhasil disimpan ke penyimpanan aman.',
+            'message' => 'Arsip '.$archive->archive_number.' berhasil disimpan ke penyimpanan aman.',
             'data' => $this->buildPayload($user),
         ], 201);
     }
@@ -292,6 +381,15 @@ class NewsArchiveController extends Controller
             'keywords' => ['nullable', 'string', 'max:1000'],
             'status' => ['sometimes', Rule::in(array_keys(NewsArchive::STATUSES))],
             'is_restricted' => ['nullable', 'boolean'],
+            'classification_code' => ['nullable', 'string', 'max:40'],
+            'resolution' => ['nullable', 'string', 'max:60'],
+            'copyright_license' => ['nullable', 'string', 'max:180'],
+            'responsible_person' => ['nullable', 'string', 'max:120'],
+            'security_classification' => ['nullable', Rule::in(array_keys(ArchivalCompliance::SECURITY_CLASSIFICATIONS))],
+            'active_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'inactive_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'retention_until' => ['nullable', 'date'],
+            'final_disposition' => ['nullable', Rule::in(array_keys(ArchivalCompliance::FINAL_DISPOSITIONS))],
             'thumbnail_url' => ['nullable', 'string', 'max:2048'],
             'external_media_url' => ['nullable', 'url', 'max:2048'],
             'media_file' => ['nullable', 'file', 'max:102400'],
@@ -319,6 +417,13 @@ class NewsArchiveController extends Controller
         }
         unset($validated['category_name'], $validated['media_file'], $validated['thumbnail_file']);
 
+        if (isset($validated['security_classification'])) {
+            if (! ArchivalCompliance::canAccess($user, $validated['security_classification'], 'berita')) {
+                return $this->forbiddenResponse('Jabatan Anda tidak berwenang menetapkan klasifikasi keamanan tersebut.');
+            }
+            $validated['is_restricted'] = $validated['security_classification'] !== 'biasa';
+        }
+
         if ($request->hasFile('media_file')) {
             if ($newsArchive->media_path && Storage::disk('local')->exists($newsArchive->media_path)) {
                 Storage::disk('local')->delete($newsArchive->media_path);
@@ -328,6 +433,7 @@ class NewsArchiveController extends Controller
             $validated['file_size'] = $file->getSize() ?: 0;
             $validated['original_filename'] = $file->getClientOriginalName();
             $validated['mime_type'] = $file->getMimeType();
+            $validated['file_checksum'] = ArchivalCompliance::computeChecksum('local', $validated['media_path']);
             $ext = strtoupper($file->getClientOriginalExtension());
             if ($ext !== '') {
                 $validated['file_format'] = $ext;
@@ -377,11 +483,11 @@ class NewsArchiveController extends Controller
 
         $newsArchive->delete();
 
-        $this->logActivity($request, 'HAPUS_ARSIP', 'NewsArchive', $label, 'Menghapus arsip "' . $title . '"');
+        $this->logActivity($request, 'HAPUS_ARSIP', 'NewsArchive', $label, 'Menghapus arsip "'.$title.'"');
 
         return response()->json([
             'success' => true,
-            'message' => 'Arsip ' . $label . ' berhasil dihapus.',
+            'message' => 'Arsip '.$label.' berhasil dihapus.',
             'data' => $this->buildPayload($user),
         ]);
     }
@@ -401,7 +507,7 @@ class NewsArchiveController extends Controller
 
         $cat = NewsCategory::create([
             'name' => $validated['name'],
-            'slug' => Str::slug($validated['name']) . '-' . random_int(10, 99),
+            'slug' => Str::slug($validated['name']).'-'.random_int(10, 99),
             'color' => $validated['color'] ?: '#0b3b75',
             'description' => $validated['description'] ?? null,
         ]);
@@ -430,7 +536,7 @@ class NewsArchiveController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Kategori "' . $name . '" berhasil dihapus.',
+            'message' => 'Kategori "'.$name.'" berhasil dihapus.',
             'data' => $this->buildPayload($user),
         ]);
     }
@@ -450,10 +556,10 @@ class NewsArchiveController extends Controller
         ]);
 
         $parent = ! empty($validated['parent_id']) ? NewsFolder::find($validated['parent_id']) : null;
-        $basePath = $parent ? rtrim($parent->path, '/') : '/' . date('Y');
-        $path = $basePath . '/' . Str::slug($validated['name']);
+        $basePath = $parent ? rtrim($parent->path, '/') : '/'.date('Y');
+        $path = $basePath.'/'.Str::slug($validated['name']);
         if (NewsFolder::where('path', $path)->exists()) {
-            $path .= '-' . random_int(10, 99);
+            $path .= '-'.random_int(10, 99);
         }
 
         $folder = NewsFolder::create([
@@ -465,11 +571,11 @@ class NewsArchiveController extends Controller
             'created_by' => $user->id,
         ]);
 
-        $this->logActivity($request, 'BUAT_FOLDER', 'NewsFolder', $folder->path, 'Membuat folder arsip baru "' . $folder->name . '"');
+        $this->logActivity($request, 'BUAT_FOLDER', 'NewsFolder', $folder->path, 'Membuat folder arsip baru "'.$folder->name.'"');
 
         return response()->json([
             'success' => true,
-            'message' => 'Folder arsip "' . $folder->name . '" berhasil dibuat.',
+            'message' => 'Folder arsip "'.$folder->name.'" berhasil dibuat.',
             'data' => $this->buildPayload($user),
         ], 201);
     }
@@ -514,11 +620,11 @@ class NewsArchiveController extends Controller
             $archive->update(['status' => 'dipinjam']);
         }
 
-        $this->logActivity($request, 'PEMINJAMAN_ARSIP', 'NewsLoan', $loan->loan_code, 'Peminjaman ' . $archive->archive_number . ' oleh ' . $loan->borrower_name . ' (' . $loan->borrower_unit . ')');
+        $this->logActivity($request, 'PEMINJAMAN_ARSIP', 'NewsLoan', $loan->loan_code, 'Peminjaman '.$archive->archive_number.' oleh '.$loan->borrower_name.' ('.$loan->borrower_unit.')');
 
         return response()->json([
             'success' => true,
-            'message' => 'Peminjaman ' . $loan->loan_code . ' berhasil dicatat.',
+            'message' => 'Peminjaman '.$loan->loan_code.' berhasil dicatat.',
             'data' => $this->buildPayload($user),
         ], 201);
     }
@@ -550,11 +656,11 @@ class NewsArchiveController extends Controller
             ]);
         }
 
-        $this->logActivity($request, 'PENGEMBALIAN_ARSIP', 'NewsLoan', $newsLoan->loan_code, 'Pengembalian arsip ' . ($newsLoan->archive?->archive_number ?? '') . ' - Kondisi: ' . $validated['return_condition']);
+        $this->logActivity($request, 'PENGEMBALIAN_ARSIP', 'NewsLoan', $newsLoan->loan_code, 'Pengembalian arsip '.($newsLoan->archive?->archive_number ?? '').' - Kondisi: '.$validated['return_condition']);
 
         return response()->json([
             'success' => true,
-            'message' => 'Pengembalian arsip ' . $newsLoan->loan_code . ' berhasil dicatat.',
+            'message' => 'Pengembalian arsip '.$newsLoan->loan_code.' berhasil dicatat.',
             'data' => $this->buildPayload($user),
         ]);
     }
@@ -584,11 +690,11 @@ class NewsArchiveController extends Controller
             'email_verified_at' => now(),
         ]);
 
-        $this->logActivity($request, 'TAMBAH_PENGGUNA', 'User', $newUser->username, 'Menambahkan pengguna ' . $newUser->name . ' (' . $newUser->jabatan . ')');
+        $this->logActivity($request, 'TAMBAH_PENGGUNA', 'User', $newUser->username, 'Menambahkan pengguna '.$newUser->name.' ('.$newUser->jabatan.')');
 
         return response()->json([
             'success' => true,
-            'message' => 'Pengguna ' . $newUser->name . ' berhasil dibuat.',
+            'message' => 'Pengguna '.$newUser->name.' berhasil dibuat.',
             'data' => $this->buildPayload($admin),
         ], 201);
     }
@@ -611,11 +717,11 @@ class NewsArchiveController extends Controller
             'name' => $validated['name'] ?? $user->name,
         ]);
 
-        $this->logActivity($request, 'UBAH_HAK_AKSES', 'User', $user->username, 'Mengubah jabatan menjadi ' . User::NEWS_ROLES[$validated['role']]);
+        $this->logActivity($request, 'UBAH_HAK_AKSES', 'User', $user->username, 'Mengubah jabatan menjadi '.User::NEWS_ROLES[$validated['role']]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Hak akses ' . $user->name . ' diperbarui menjadi ' . User::NEWS_ROLES[$validated['role']] . '.',
+            'message' => 'Hak akses '.$user->name.' diperbarui menjadi '.User::NEWS_ROLES[$validated['role']].'.',
             'data' => $this->buildPayload($admin),
         ]);
     }
@@ -628,6 +734,8 @@ class NewsArchiveController extends Controller
         $sectionFilter = $request->query('section', 'all');
 
         $query = NewsArchive::query()->with(['category', 'folder'])->latest('id');
+        $allowedSec = ArchivalCompliance::allowedClassifications($user, 'berita');
+        $query->whereIn('security_classification', $allowedSec);
         if (! $canRestricted) {
             $query->where('is_restricted', false);
         }
@@ -642,7 +750,7 @@ class NewsArchiveController extends Controller
         $loans = NewsLoan::query()->with('archive')->latest('id')->get();
 
         return view('berita.report-pdf', [
-            'generatedAt' => now()->format('d F Y, H:i') . ' WIT',
+            'generatedAt' => now()->format('d F Y, H:i').' WIT',
             'generatedBy' => $user?->name ?? 'Admin TVRI Maluku',
             'generatedRole' => $user?->role_label ?? 'Super Admin',
             'mediaFilter' => $mediaFilter,
@@ -665,7 +773,7 @@ class NewsArchiveController extends Controller
         $snapshot = [
             'system' => 'ARSIP AUDIO VISUAL UNIT KERJA BERITA TVRI MALUKU',
             'exported_at' => now()->toIso8601String(),
-            'exported_by' => $user->name . ' (' . $user->role_label . ')',
+            'exported_by' => $user->name.' ('.$user->role_label.')',
             'categories' => NewsCategory::all(),
             'folders' => NewsFolder::all(),
             'archives' => NewsArchive::all(),
@@ -673,7 +781,7 @@ class NewsArchiveController extends Controller
             'activity_logs' => NewsActivityLog::latest('id')->take(200)->get(),
         ];
 
-        $filename = 'backup-arsip-berita-tvri-maluku-' . now()->format('Ymd-His') . '.json';
+        $filename = 'backup-arsip-berita-tvri-maluku-'.now()->format('Ymd-His').'.json';
 
         return response()->streamDownload(function () use ($snapshot) {
             echo json_encode($snapshot, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
@@ -685,8 +793,9 @@ class NewsArchiveController extends Controller
     private function buildPayload(User $user): array
     {
         $canRestricted = $user->canNewsAction('view_restricted');
+        $allowedSec = ArchivalCompliance::allowedClassifications($user, 'berita');
 
-        $archivesQuery = NewsArchive::query()->with(['category', 'folder'])->latest('id');
+        $archivesQuery = NewsArchive::query()->with(['category', 'folder'])->whereIn('security_classification', $allowedSec)->latest('id');
         if (! $canRestricted) {
             $archivesQuery->where('is_restricted', false);
         }
@@ -701,7 +810,7 @@ class NewsArchiveController extends Controller
         $folders = $foldersQuery->get()->map->toFrontendArray()->values();
 
         $loans = NewsLoan::query()->with(['archive', 'handler'])->latest('id')->get()->map->toFrontendArray()->values();
-        $logs = NewsActivityLog::query()->latest('id')->take(30)->get()->map->toFrontendArray()->values();
+        $logs = NewsActivityLog::query()->latest('id')->take(50)->get()->map->toFrontendArray()->values();
 
         $users = $user->canNewsAction('manage_users')
             ? User::query()->orderBy('id')->get()->map(fn (User $u) => [
@@ -722,6 +831,7 @@ class NewsArchiveController extends Controller
                 'role' => $user->news_role,
                 'role_label' => $user->role_label,
                 'permissions' => $user->newsPermissions(),
+                'allowed_classifications' => $allowedSec,
             ],
             'archives' => $archives,
             'categories' => $categories,
@@ -729,7 +839,7 @@ class NewsArchiveController extends Controller
             'loans' => $loans,
             'logs' => $logs,
             'users' => $users,
-            'analytics' => $this->buildAnalytics($canRestricted),
+            'analytics' => $this->buildAnalytics($canRestricted, $allowedSec),
         ];
     }
 
@@ -760,22 +870,24 @@ class NewsArchiveController extends Controller
         ];
     }
 
-    private function buildAnalytics(bool $canRestricted): array
+    private function buildAnalytics(bool $canRestricted, ?array $allowedClassifications = null): array
     {
         $query = NewsArchive::query()->with('category');
+        if ($allowedClassifications !== null) {
+            $query->whereIn('security_classification', $allowedClassifications);
+        }
         if (! $canRestricted) {
             $query->where('is_restricted', false);
         }
         $archives = $query->get();
 
-        // Pertumbuhan 6 bulan terakhir (atau minggu/tanggal liputan)
+        // Rentang 7 hari aktual (selaras dengan KPI 7 Hari Terakhir)
+        $window = ArchivalCompliance::recentDateWindow(7);
         $growthLabels = [];
         $growthCounts = [];
-        for ($i = 5; $i >= 0; $i--) {
-            $d = now()->subDays($i);
-            $key = $d->format('Y-m-d');
-            $growthLabels[] = $d->format('d M');
-            $growthCounts[] = $archives->filter(fn (NewsArchive $a) => ($a->coverage_date?->format('Y-m-d') ?? $a->created_at?->format('Y-m-d')) <= $key)->count();
+        foreach ($window['dates'] as $day) {
+            $growthLabels[] = $day['label'];
+            $growthCounts[] = $archives->filter(fn (NewsArchive $a) => ($a->coverage_date?->format('Y-m-d') ?? $a->created_at?->format('Y-m-d')) <= $day['key'])->count();
         }
 
         // Statistik Kontribusi Reporter
@@ -795,6 +907,17 @@ class NewsArchiveController extends Controller
             }
         }
 
+        $retentionAttention = $archives->filter(function (NewsArchive $a): bool {
+            $eval = ArchivalCompliance::evaluateRetention(
+                $a->retention_until,
+                $a->broadcast_date ?? $a->coverage_date ?? $a->created_at,
+                (int) ($a->active_retention_years ?? 2),
+                (int) ($a->inactive_retention_years ?? 3),
+            );
+
+            return $eval['needs_attention'];
+        })->count();
+
         return [
             'total_video' => $archives->where('media_type', 'video')->count(),
             'total_audio' => $archives->where('media_type', 'audio')->count(),
@@ -804,10 +927,14 @@ class NewsArchiveController extends Controller
             'recent_added' => $archives->filter(fn (NewsArchive $a) => $a->created_at && $a->created_at->gte(now()->subDays(7)))->count(),
             'total_storage_bytes' => (int) $archives->sum('file_size'),
             'active_loans' => NewsLoan::query()->where('status', 'dipinjam')->count(),
-            'restricted_count' => NewsArchive::query()->where('is_restricted', true)->count(),
+            'restricted_count' => NewsArchive::query()->where(function ($q): void {
+                $q->where('is_restricted', true)->orWhere('security_classification', '!=', 'biasa');
+            })->count(),
+            'retention_attention_count' => $retentionAttention,
             'growth_series' => [
                 'labels' => $growthLabels,
                 'data' => $growthCounts,
+                'range_label' => $window['range_label'],
             ],
             'reporter_stats' => $reporterStats,
             'production_stats' => $productionStats,

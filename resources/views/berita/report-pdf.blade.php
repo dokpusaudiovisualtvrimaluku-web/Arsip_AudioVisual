@@ -60,23 +60,25 @@
                     <th>Reporter / Kamerawan / Editor</th>
                     <th>Tgl Liput</th>
                     <th>Lokasi</th>
+                    <th>Klasifikasi &amp; JRA</th>
                     <th>Status</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($archives as $a)
                     <tr>
-                        <td class="font-monospace fw-bold">{{ $a->archive_number }}</td>
+                        <td class="font-monospace fw-bold">{{ $a->archive_number }}<div class="text-muted" style="font-size:10px;">{{ $a->classification_code ?: 'BR.01' }}</div></td>
                         <td class="fw-semibold">{{ $a->title }}</td>
                         <td>{{ $a->category?->name ?? 'Umum' }}</td>
                         <td>{{ strtoupper($a->media_type) }} ({{ $a->file_format }})</td>
                         <td>{{ $a->reporter_name }} / {{ $a->cameraman_name ?: '-' }} / {{ $a->editor_name ?: '-' }}</td>
                         <td class="font-monospace">{{ $a->coverage_date?->format('Y-m-d') ?? '-' }}</td>
                         <td>{{ $a->location ?: '-' }}</td>
+                        <td style="font-size:11px;">{{ \App\Support\ArchivalCompliance::SECURITY_CLASSIFICATIONS[$a->security_classification ?? 'biasa'] ?? 'Biasa' }}<br><span class="text-muted">{{ \App\Support\ArchivalCompliance::FINAL_DISPOSITIONS[$a->final_disposition ?? 'permanen'] ?? 'Permanen' }} ({{ $a->retention_until?->format('Y-m-d') ?? '-' }})</span></td>
                         <td class="text-uppercase fw-bold">{{ $a->status }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="text-center text-muted">Tidak ada data arsip.</td></tr>
+                    <tr><td colspan="9" class="text-center text-muted">Tidak ada data arsip.</td></tr>
                 @endforelse
             </tbody>
         </table>
