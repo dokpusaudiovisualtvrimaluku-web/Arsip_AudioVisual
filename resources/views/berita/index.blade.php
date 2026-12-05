@@ -187,7 +187,7 @@
                 <div class="news-nav-group">Sirkulasi, Laporan &amp; Admin</div>
                 <button onclick="switchNewsModule('bukti_tayang')" id="nnav-bukti_tayang" class="news-nav-item"><i class="fas fa-circle-check fa-fw"></i> Bukti Tayang</button>
                 <a href="https://drive.google.com/drive/folders/1kMgrZnv6EKxhDc5wMfIetVj4lfy7kDq4" target="_blank" rel="noopener noreferrer" id="nnav-bukti-mhi" class="news-nav-item text-decoration-none"><i class="fab fa-google-drive fa-fw text-warning"></i> <span>Data Laporan Digital</span> <span class="badge bg-warning text-dark ms-auto news-realtime-year-pill" style="font-size:9px;">{{ now()->format('Y') }}</span></a>
-                <button onclick="switchNewsModule('metadata')" id="nnav-metadata" class="news-nav-item"><i class="fas fa-microchip fa-fw"></i> Meta Data</button>
+                <button onclick="switchNewsModule('metadata')" id="nnav-metadata" class="news-nav-item"><i class="fas fa-microchip fa-fw"></i> Metadata</button>
                 <button onclick="switchNewsModule('peminjaman')" id="nnav-peminjaman" class="news-nav-item"><i class="fas fa-hand-holding fa-fw"></i> Peminjaman Arsip</button>
                 <button onclick="switchNewsModule('pengembalian')" id="nnav-pengembalian" class="news-nav-item"><i class="fas fa-rotate-left fa-fw"></i> Pengembalian Arsip</button>
                 <button onclick="switchNewsModule('laporan')" id="nnav-laporan" class="news-nav-item"><i class="fas fa-file-pdf fa-fw"></i> Laporan Arsip</button>

@@ -95,7 +95,7 @@
                         <h6 class="mb-0 fw-bold text-navy"><i class="fas fa-chart-area text-danger me-2"></i>Grafik Pertumbuhan Arsip</h6>
                         <small class="text-muted">Akumulasi penambahan arsip audio visual redaksi</small>
                     </div>
-                    <span class="badge text-bg-light border">Database Real-time</span>
+                    <span id="news-chart-growth-range" class="badge text-bg-light border">Database Real-time</span>
                 </div>
                 <div class="card-body" style="height:260px;">
                     <canvas id="news-chart-growth"></canvas>

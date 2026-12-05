@@ -233,6 +233,11 @@
         const a = KMB_STATE.analytics || {};
         if (typeof Chart === 'undefined') return;
 
+        const gRangeEl = document.getElementById('kmb-chart-growth-range');
+        if (gRangeEl && a.growth_series?.range_label) {
+            gRangeEl.textContent = a.growth_series.range_label;
+        }
+
         const g = document.getElementById('kmb-chart-growth');
         if (g) {
             if (kmbChartGrowth) kmbChartGrowth.destroy();
@@ -377,27 +382,43 @@
 
         const rows = [
             ['Nomor Arsip', esc(a.archive_number)],
+            ['Kode Klasifikasi', `<span class="font-monospace fw-bold">${esc(a.classification_code || 'KMB.01')}</span>`],
             ['Kategori Arsip', esc(a.category_name)],
             ['Seksi Koleksi', esc(a.section_label)],
             ['Target Platform', esc(a.platform_target)],
-            ['Tanggal Kegiatan', esc(a.activity_date || '-')],
+            ['Tanggal Kegiatan / Publikasi', esc(`${a.activity_date || '-'} / ${a.publish_date || '-'}`)],
             ['Tanggal Produksi', esc(a.production_date || '-')],
-            ['Tanggal Publikasi', esc(a.publish_date || '-')],
-            ['Produser KMB', esc(a.producer_name)],
+            ['Produser / Penanggung Jawab', esc(`${a.producer_name}${a.responsible_person && a.responsible_person !== a.producer_name ? ' (PJ: ' + a.responsible_person + ')' : ''}`)],
             ['Tim Produksi', esc(a.production_team)],
-            ['Kamerawan', esc(a.cameraman_name || '-')],
-            ['Editor', esc(a.editor_name || '-')],
-            ['Narasumber', esc(a.source_person || '-')],
-            ['Lokasi Kegiatan', esc(a.location || '-')],
-            ['Durasi / Format', esc(`${a.media_duration || '-'} / ${a.file_format} (${fmtBytes(a.file_size)})`)],
+            ['Kamerawan / Editor', esc(`${a.cameraman_name || '-'} / ${a.editor_name || '-'}`)],
+            ['Narasumber / Lokasi', esc(`${a.source_person || '-'} • ${a.location || '-'}`)],
+            ['Durasi / Format / Resolusi', esc(`${a.media_duration || '-'} • ${a.file_format} • ${a.resolution || '1920 × 1080'} (${fmtBytes(a.file_size)})`)],
+            ['Klasifikasi Keamanan', `<span class="badge ${a.security_classification === 'biasa' ? 'text-bg-success' : 'text-bg-danger'}">${esc(a.security_classification_label || 'Biasa / Terbuka')}</span>`],
+            ['Retensi JRA (Aktif/Inaktif)', `${esc(a.active_retention_years ?? 2)} thn / ${esc(a.inactive_retention_years ?? 3)} thn (s/d ${esc(a.retention_until || '-')}) <span class="badge text-bg-${esc(a.retention_badge || 'success')} ms-1">${esc(a.retention_phase_label || 'Retensi Aktif')}</span>`],
+            ['Nasib Akhir Arsip', `<span class="badge text-bg-secondary">${esc(a.final_disposition_label || 'Dinilai Kembali')}</span>`],
+            ['Hak Cipta / Lisensi', esc(a.copyright_license || 'Hak Cipta LPP TVRI Stasiun Maluku')],
+            ['Integritas SHA-256', a.file_checksum ? `<span class="font-monospace text-success" title="${esc(a.file_checksum)}">${esc(a.file_checksum_short)}</span>${a.checksum_verified_at ? ' <small class="text-muted">(' + esc(a.checksum_verified_at) + ')</small>' : ''}` : '<span class="text-muted">Tautan eksternal / belum dihitung</span>'],
             ['Tautan Eksternal', extLink ? `<a href="${esc(extLink)}" target="_blank" rel="noopener noreferrer" class="text-primary fw-semibold text-break"><i class="fas fa-external-link-alt me-1"></i>${esc(extLink)}</a>` : (a.is_private_file ? 'File Privat Server TVRI Maluku' : '-')],
             ['Folder Arsip', esc(a.folder_path)],
         ];
         document.getElementById('kdet-meta').innerHTML = rows.map(r => `<tr><th class="text-navy" style="width:42%;">${esc(r[0])}</th><td>${r[1]}</td></tr>`).join('');
 
+        const auditBox = document.getElementById('kdet-integrity-audit-box');
+        if (auditBox) {
+            const itemLogs = (KMB_STATE.logs || []).filter(l => l.target_label === a.archive_number).slice(0, 6);
+            auditBox.classList.remove('d-none');
+            auditBox.innerHTML = `
+                <div class="p-2.5 bg-light rounded border small">
+                    <div class="fw-bold text-navy mb-1"><i class="fas fa-shield-halved text-danger me-1"></i> Jejak Audit Arsip (${itemLogs.length})</div>
+                    ${itemLogs.length ? itemLogs.map(l => `<div class="border-top pt-1 mt-1" style="font-size:11px;"><span class="font-monospace text-muted">${esc(l.created_at)}</span> • <strong>${esc(l.user_name)}</strong> <span class="badge bg-navy-subtle text-navy border">${esc(l.action)}</span> — ${esc(l.details)}</div>`).join('') : '<div class="text-muted" style="font-size:11px;">Belum ada riwayat akses spesifik untuk arsip ini.</div>'}
+                </div>
+            `;
+        }
+
         let btns = '';
         if (extLink) btns += `<a href="${esc(extLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-warning text-dark fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka Tautan Eksternal</a>`;
-        if (a.media_url && a.media_url !== extLink) btns += `<a href="${esc(a.media_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-navy"><i class="fas fa-download me-1"></i> Unduh / Buka Media</a>`;
+        if (a.media_url && a.media_url !== extLink) btns += `<a href="${esc(a.media_url)}?download=1" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-navy"><i class="fas fa-download me-1"></i> Unduh Media</a>`;
+        btns += `<button type="button" onclick="verifyKmbArchiveIntegrity(${a.id})" class="btn btn-sm btn-outline-success"><i class="fas fa-fingerprint me-1"></i> Verifikasi SHA-256</button>`;
         if (hasKmbPerm('delete_archive') || (KMB_STATE.user && KMB_STATE.user.id === a.uploaded_by)) {
             btns += `<button onclick="deleteKmbArchive(${a.id})" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash me-1"></i> Hapus</button>`;
         }
@@ -595,6 +616,7 @@
                 <td style="font-size:11px;">
                     <div class="fw-semibold text-navy">${esc(a.platform_target || '-')}</div>
                     <div class="text-muted">${esc(a.file_format)} • ${esc(a.media_duration || '-')} • ${fmtBytes(a.file_size)}</div>
+                    <div class="mt-1"><span class="badge ${a.security_classification === 'biasa' ? 'text-bg-success' : 'text-bg-danger'}" style="font-size:9px;">${esc(a.security_classification_label || 'Biasa')}</span> <span class="badge text-bg-${esc(a.retention_badge || 'secondary')}" style="font-size:9px;">${esc(a.final_disposition_label || 'Dinilai Kembali')}</span></div>
                 </td>
                 <td class="text-end text-nowrap">
                     ${a.external_media_url ? `<a href="${esc(a.external_media_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary me-1" title="Buka Tautan Media Eksternal"><i class="fas fa-link"></i></a>` : ''}
@@ -637,6 +659,14 @@
         fd.append('location', document.getElementById('kup-location').value.trim());
         fd.append('media_duration', document.getElementById('kup-duration').value.trim());
         fd.append('file_format', document.getElementById('kup-format').value.trim());
+        fd.append('classification_code', document.getElementById('kup-classification-code')?.value.trim() || '');
+        fd.append('resolution', document.getElementById('kup-resolution')?.value.trim() || '');
+        fd.append('security_classification', document.getElementById('kup-security-class')?.value || 'biasa');
+        fd.append('final_disposition', document.getElementById('kup-final-disposition')?.value || 'dinilai_kembali');
+        fd.append('active_retention_years', document.getElementById('kup-retention-active')?.value || '2');
+        fd.append('inactive_retention_years', document.getElementById('kup-retention-inactive')?.value || '3');
+        fd.append('copyright_license', document.getElementById('kup-copyright')?.value.trim() || '');
+        fd.append('responsible_person', document.getElementById('kup-responsible')?.value.trim() || '');
         fd.append('keywords', document.getElementById('kup-keywords').value.trim());
         fd.append('description', document.getElementById('kup-desc').value.trim());
         let extUrl = document.getElementById('kup-external-url').value.trim();
@@ -659,6 +689,32 @@
             notifyKmb(json.message);
             switchKmbModule('dashboard');
         } catch (err) { notifyKmb(err.message, true); } finally { btn.disabled = false; }
+    }
+
+    async function verifyKmbArchiveIntegrity(id) {
+        try {
+            const res = await fetch(`${KMB_ROUTES.archivesBase}/${id}/verify`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getKmbCsrf() },
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal memverifikasi integritas file.');
+            const idx = (KMB_STATE.archives || []).findIndex(x => x.id === id);
+            if (idx > -1 && json.archive) KMB_STATE.archives[idx] = json.archive;
+            notifyKmb(`Integritas: ${json.verification.label}`, json.verification.status === 'corrupted' || json.verification.status === 'missing');
+            openKmbDetail(id);
+            const auditBox = document.getElementById('kdet-integrity-audit-box');
+            if (auditBox && Array.isArray(json.audit_logs)) {
+                auditBox.innerHTML = `
+                    <div class="p-2.5 bg-light rounded border small">
+                        <div class="fw-bold text-navy mb-1"><i class="fas fa-shield-halved text-success me-1"></i> Hasil Verifikasi: ${esc(json.verification.label)}</div>
+                        ${json.verification.actual ? `<div class="font-monospace text-muted mb-1" style="font-size:10px;">SHA-256: ${esc(json.verification.actual)}</div>` : ''}
+                        <div class="fw-bold text-navy mt-2 mb-1">Jejak Audit Arsip (${json.audit_logs.length})</div>
+                        ${json.audit_logs.map(l => `<div class="border-top pt-1 mt-1" style="font-size:11px;"><span class="font-monospace text-muted">${esc(l.created_at)}</span> • <strong>${esc(l.user_name)}</strong> <span class="badge bg-navy-subtle text-navy border">${esc(l.action)}</span> — ${esc(l.details)}</div>`).join('')}
+                    </div>
+                `;
+            }
+        } catch (err) { notifyKmb(err.message, true); }
     }
 
     async function deleteKmbArchive(id) {

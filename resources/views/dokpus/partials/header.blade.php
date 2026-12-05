@@ -15,7 +15,7 @@
                             <button onclick="switchTab('beranda')" id="nav-beranda" class="nav-btn text-tvri-blue border-b-2 border-tvri-blue pb-5 mt-5">Beranda</button>
                             <button onclick="switchTab('live')" id="nav-live" class="nav-btn hover:text-tvri-blue transition-colors pb-5 mt-5">Siaran Langsung</button>
                             <button onclick="switchTab('katalog'); filterCatalog('all');" id="nav-katalog" class="nav-btn hover:text-tvri-blue transition-colors pb-5 mt-5">Katalog Video</button>
-                            <button onclick="window.open('https://sites.google.com/view/pengaduan-online/pengaduan', '_blank')" class="hover:text-tvri-blue transition-colors pb-5 mt-5">Pengaduan</button>
+                            <button onclick="window.open('https://sites.google.com/view/pengaduan-online/pengaduan', '_blank', 'noopener,noreferrer')" class="hover:text-tvri-blue transition-colors pb-5 mt-5">Pengaduan</button>
                         </nav>
                     </div>
 
@@ -54,6 +54,6 @@
                 <button onclick="switchTab('live')" id="mob-nav-live" class="mob-nav-btn bg-white text-slate-600 px-4 py-1.5 rounded-full font-semibold border border-slate-200 transition-all">Siaran Langsung</button>
                 <button onclick="switchTab('katalog'); filterCatalog('all');" id="mob-nav-katalog" class="mob-nav-btn bg-white text-slate-600 px-4 py-1.5 rounded-full font-semibold border border-slate-200 transition-all">Katalog Arsip</button>
                 <button onclick="switchTab('admin')" id="mob-nav-admin" class="mob-nav-btn bg-white text-slate-600 px-4 py-1.5 rounded-full font-semibold border border-slate-200 transition-all">Admin DB</button>
-                <button onclick="window.open('https://sites.google.com/view/pengaduan-online/pengaduan', '_blank')" class="mob-nav-btn bg-white text-slate-600 px-4 py-1.5 rounded-full font-semibold border border-slate-200 transition-all">Pengaduan</button>
+                <button onclick="window.open('https://sites.google.com/view/pengaduan-online/pengaduan', '_blank', 'noopener,noreferrer')" class="mob-nav-btn bg-white text-slate-600 px-4 py-1.5 rounded-full font-semibold border border-slate-200 transition-all">Pengaduan</button>
             </div>
         </header>

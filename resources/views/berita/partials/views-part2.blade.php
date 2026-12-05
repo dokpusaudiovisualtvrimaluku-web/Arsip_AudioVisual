@@ -159,6 +159,48 @@
                     <input type="text" id="up-format" class="form-control form-control-sm" placeholder="MP4 / MP3 / JPG">
                 </div>
 
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Kode Klasifikasi Arsip</label>
+                    <input type="text" id="up-classification-code" class="form-control form-control-sm font-monospace" placeholder="Contoh: BR.01.01">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Resolusi Media</label>
+                    <input type="text" id="up-resolution" class="form-control form-control-sm" placeholder="1920 × 1080">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Klasifikasi Keamanan (Perdir 3/2022)</label>
+                    <select id="up-security-class" class="form-select form-select-sm">
+                        @foreach($securityClassifications as $k => $lbl)
+                            <option value="{{ $k }}">{{ $lbl }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Nasib Akhir Arsip (JRA)</label>
+                    <select id="up-final-disposition" class="form-select form-select-sm">
+                        @foreach($finalDispositions as $k => $lbl)
+                            <option value="{{ $k }}" {{ $k === 'permanen' ? 'selected' : '' }}>{{ $lbl }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Retensi Aktif (Thn)</label>
+                    <input type="number" id="up-retention-active" min="0" max="100" value="2" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Retensi Inaktif (Thn)</label>
+                    <input type="number" id="up-retention-inactive" min="0" max="100" value="3" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Hak Cipta / Lisensi</label>
+                    <input type="text" id="up-copyright" class="form-control form-control-sm" value="Hak Cipta LPP TVRI Stasiun Maluku">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Penanggung Jawab / Kontributor</label>
+                    <input type="text" id="up-responsible" class="form-control form-control-sm" placeholder="Otomatis mengikuti nama reporter">
+                </div>
+
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Upload File Media (Video/Audio/Foto/Dokumen — Privat Server)</label>
                     <input type="file" id="up-media-file" class="form-control form-control-sm">
@@ -576,6 +618,7 @@
                             <tbody id="det-metadata-table"></tbody>
                         </table>
                         <div id="det-action-buttons" class="d-flex flex-wrap gap-2"></div>
+                        <div id="det-integrity-audit-box" class="mt-3 d-none"></div>
                     </div>
                 </div>
             </div>

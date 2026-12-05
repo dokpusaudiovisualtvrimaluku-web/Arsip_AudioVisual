@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ArchivalCompliance;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -45,6 +46,7 @@ class PromoArchive extends Model
 
     protected $fillable = [
         'archive_number',
+        'classification_code',
         'title',
         'promo_category_id',
         'promo_folder_id',
@@ -66,9 +68,16 @@ class PromoArchive extends Model
         'file_format',
         'file_size',
         'resolution',
+        'copyright_license',
+        'responsible_person',
         'description',
         'keywords',
         'status',
+        'security_classification',
+        'active_retention_years',
+        'inactive_retention_years',
+        'retention_until',
+        'final_disposition',
         'notes',
         'thumbnail_url',
         'media_path',
@@ -76,6 +85,8 @@ class PromoArchive extends Model
         'google_drive_url',
         'original_filename',
         'mime_type',
+        'file_checksum',
+        'checksum_verified_at',
         'uploaded_by',
     ];
 
@@ -85,7 +96,11 @@ class PromoArchive extends Model
             'production_date' => 'date:Y-m-d',
             'broadcast_start_date' => 'date:Y-m-d',
             'broadcast_end_date' => 'date:Y-m-d',
+            'retention_until' => 'date:Y-m-d',
             'file_size' => 'integer',
+            'active_retention_years' => 'integer',
+            'inactive_retention_years' => 'integer',
+            'checksum_verified_at' => 'datetime',
         ];
     }
 
@@ -110,7 +125,13 @@ class PromoArchive extends Model
             ? route('api.promo.media', ['promoArchive' => $this->id])
             : $this->external_media_url;
 
-        return [
+        $compliance = ArchivalCompliance::metadataPayload(
+            $this,
+            $this->broadcast_start_date ?? $this->production_date ?? $this->created_at,
+            'PM.01',
+        );
+
+        return array_merge([
             'id' => $this->id,
             'archive_number' => $this->archive_number,
             'title' => $this->title,
@@ -154,6 +175,8 @@ class PromoArchive extends Model
             'mime_type' => $this->mime_type,
             'uploaded_by' => $this->uploaded_by,
             'created_at' => $this->created_at?->format('Y-m-d H:i'),
-        ];
+        ], $compliance, [
+            'responsible_person' => $this->responsible_person ?: $this->producer_name,
+        ]);
     }
 }

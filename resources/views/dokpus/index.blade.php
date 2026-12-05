@@ -402,8 +402,18 @@
             document.getElementById('meta-title-full').textContent = asset.title;
             document.getElementById('modal-archive-desc').textContent = asset.desc;
             document.getElementById('meta-id').textContent = `AV-TVRI-${asset.id}`;
-            document.getElementById('meta-duration').textContent = asset.duration;
+            document.getElementById('meta-duration').textContent = `${asset.duration} • ${asset.file_format || 'MP4'} (${asset.resolution || '1920 × 1080'})`;
             document.getElementById('modal-thumbnail').src = asset.img;
+
+            const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+            setText('meta-classification-code', asset.classification_code || 'AV.01');
+            setText('meta-broadcast-date', asset.broadcast_date || '-');
+            setText('meta-security', asset.security_classification_label || 'Biasa / Terbuka');
+            setText('meta-retention', `${asset.active_retention_years ?? 2}th Aktif / ${asset.inactive_retention_years ?? 3}th Inaktif • ${asset.final_disposition_label || 'Dinilai Kembali'} (s/d ${asset.retention_until || '-'})`);
+            setText('meta-copyright', asset.copyright_license || 'Hak Cipta LPP TVRI Stasiun Maluku');
+            setText('meta-responsible', asset.responsible_person || 'Tim Arsip TVRI Maluku');
+            const stArch = document.getElementById('meta-status-archival');
+            if (stArch) stArch.innerHTML = `<i class="fas fa-check-circle"></i> ${escapeHTML(asset.retention_phase_label || 'Retensi Aktif')}`;
 
             // Assign Link to Button
             const linkBtn = document.getElementById('modal-external-link-btn');
@@ -779,6 +789,16 @@
                     document.getElementById('admin-img').value = item.img;
                     document.getElementById('admin-badge').value = item.badge;
                     document.getElementById('admin-badge-color').value = item.badgeColor;
+                    document.getElementById('admin-classification-code').value = item.classification_code || '';
+                    document.getElementById('admin-broadcast-date').value = item.broadcast_date || '';
+                    document.getElementById('admin-file-format').value = item.file_format || 'MP4';
+                    document.getElementById('admin-resolution').value = item.resolution || '1920 × 1080';
+                    document.getElementById('admin-security-classification').value = item.security_classification || 'biasa';
+                    document.getElementById('admin-retention-active').value = item.active_retention_years ?? 2;
+                    document.getElementById('admin-retention-inactive').value = item.inactive_retention_years ?? 3;
+                    document.getElementById('admin-final-disposition').value = item.final_disposition || 'dinilai_kembali';
+                    document.getElementById('admin-copyright').value = item.copyright_license || '';
+                    document.getElementById('admin-responsible').value = item.responsible_person || '';
 
                     // Tampilkan preview gambar yang sudah ada
                     if (item.img) {
@@ -835,6 +855,16 @@
             formData.append('badge', document.getElementById('admin-badge').value);
             formData.append('badge_color', document.getElementById('admin-badge-color').value);
             formData.append('img', document.getElementById('admin-img').value);
+            formData.append('classification_code', document.getElementById('admin-classification-code').value);
+            formData.append('broadcast_date', document.getElementById('admin-broadcast-date').value);
+            formData.append('file_format', document.getElementById('admin-file-format').value);
+            formData.append('resolution', document.getElementById('admin-resolution').value);
+            formData.append('security_classification', document.getElementById('admin-security-classification').value);
+            formData.append('active_retention_years', document.getElementById('admin-retention-active').value);
+            formData.append('inactive_retention_years', document.getElementById('admin-retention-inactive').value);
+            formData.append('final_disposition', document.getElementById('admin-final-disposition').value);
+            formData.append('copyright_license', document.getElementById('admin-copyright').value);
+            formData.append('responsible_person', document.getElementById('admin-responsible').value);
 
             if (tempUploadedFile) {
                 formData.append('img_file', tempUploadedFile);

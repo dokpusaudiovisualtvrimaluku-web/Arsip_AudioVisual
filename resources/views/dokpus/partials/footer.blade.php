@@ -23,7 +23,7 @@
                             <li><button onclick="switchTab('beranda')" class="hover:text-white hover:underline transition-all flex items-center gap-2"><i class="fas fa-angle-right text-[10px]"></i> Beranda Utama</button></li>
                             <li><button onclick="switchTab('live')" class="hover:text-white hover:underline transition-all flex items-center gap-2"><i class="fas fa-angle-right text-[10px]"></i> Siaran Langsung</button></li>
                             <li><button onclick="switchTab('katalog'); filterCatalog('all');" class="hover:text-white hover:underline transition-all flex items-center gap-2"><i class="fas fa-angle-right text-[10px]"></i> Katalog Arsip Video</button></li>
-                            <li><button onclick="window.open('https://sites.google.com/view/pengaduan-online/pengaduan', '_blank')" class="hover:text-white hover:underline transition-all flex items-center gap-2"><i class="fas fa-angle-right text-[10px]"></i> Layanan Pengaduan</button></li>
+                            <li><button onclick="window.open('https://sites.google.com/view/pengaduan-online/pengaduan', '_blank', 'noopener,noreferrer')" class="hover:text-white hover:underline transition-all flex items-center gap-2"><i class="fas fa-angle-right text-[10px]"></i> Layanan Pengaduan</button></li>
                         </ul>
                     </div>
                     <div>

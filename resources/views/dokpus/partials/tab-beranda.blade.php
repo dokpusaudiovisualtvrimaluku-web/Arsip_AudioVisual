@@ -58,7 +58,7 @@
                                 <i class="fas fa-mobile-alt"></i>
                             </div>
                             <h3 class="font-extrabold text-slate-800 text-base md:text-lg uppercase">KMB</h3>
-                            <p class="text-[10px] text-slate-500 mt-2 font-medium">Konten Media Baru / Shorts</p>
+                            <p class="text-[10px] text-slate-500 mt-2 font-medium">Bidang Unit Kerja KMB (Konten Media Baru)</p>
                         </div>
 
                         <!-- Box Promo -->

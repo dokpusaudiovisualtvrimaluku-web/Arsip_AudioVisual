@@ -175,7 +175,7 @@
                 <div class="kmb-nav-group">Sirkulasi, Laporan &amp; Admin</div>
                 <button onclick="switchKmbModule('laporan')" id="knav-laporan" class="kmb-nav-item"><i class="fas fa-file-pdf fa-fw"></i> Laporan Arsip</button>
                 <button onclick="switchKmbModule('bukti_tayang')" id="knav-bukti_tayang" class="kmb-nav-item"><i class="fas fa-circle-check fa-fw"></i> Bukti Tayang</button>
-                <button onclick="switchKmbModule('metadata')" id="knav-metadata" class="kmb-nav-item"><i class="fas fa-microchip fa-fw"></i> MetaData</button>
+                <button onclick="switchKmbModule('metadata')" id="knav-metadata" class="kmb-nav-item"><i class="fas fa-microchip fa-fw"></i> Metadata</button>
             </div>
 
             <div class="p-3 border-top border-white border-opacity-10">

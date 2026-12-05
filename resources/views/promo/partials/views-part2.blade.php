@@ -177,6 +177,42 @@
                     <input type="text" id="pup-format" class="form-control form-control-sm" placeholder="MP4 / PNG / MP3">
                 </div>
 
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Kode Klasifikasi Arsip</label>
+                    <input type="text" id="pup-classification-code" class="form-control form-control-sm font-monospace" placeholder="Contoh: PM.01.01">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Klasifikasi Keamanan (Perdir 3/2022)</label>
+                    <select id="pup-security-class" class="form-select form-select-sm">
+                        @foreach($securityClassifications as $k => $lbl)
+                            <option value="{{ $k }}">{{ $lbl }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Nasib Akhir Arsip (JRA)</label>
+                    <select id="pup-final-disposition" class="form-select form-select-sm">
+                        @foreach($finalDispositions as $k => $lbl)
+                            <option value="{{ $k }}" {{ $k === 'musnah' ? 'selected' : '' }}>{{ $lbl }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Retensi Aktif / Inaktif (Thn)</label>
+                    <div class="input-group input-group-sm">
+                        <input type="number" id="pup-retention-active" min="0" max="100" value="1" class="form-control" title="Retensi Aktif (Tahun)">
+                        <input type="number" id="pup-retention-inactive" min="0" max="100" value="2" class="form-control" title="Retensi Inaktif (Tahun)">
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Hak Cipta / Lisensi</label>
+                    <input type="text" id="pup-copyright" class="form-control form-control-sm" value="Hak Cipta LPP TVRI Stasiun Maluku">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Penanggung Jawab / Kontributor</label>
+                    <input type="text" id="pup-responsible" class="form-control form-control-sm" placeholder="Otomatis mengikuti nama produser">
+                </div>
+
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Upload File Media / Desain (Privat Server, Maks. 100MB)</label>
                     <input type="file" id="pup-media-file" class="form-control form-control-sm">
@@ -628,6 +664,41 @@
                                     <option value="draft">Draft Kreatif</option>
                                 </select>
                             </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold mb-1">Kode Klasifikasi Arsip</label>
+                                <input type="text" id="pm-classification-code" class="form-control form-control-sm font-monospace" placeholder="PM.01.01">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold mb-1">Klasifikasi Keamanan</label>
+                                <select id="pm-security-class" class="form-select form-select-sm">
+                                    @foreach($securityClassifications as $k => $lbl)
+                                        <option value="{{ $k }}">{{ $lbl }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold mb-1">Nasib Akhir (JRA)</label>
+                                <select id="pm-final-disposition" class="form-select form-select-sm">
+                                    @foreach($finalDispositions as $k => $lbl)
+                                        <option value="{{ $k }}" {{ $k === 'musnah' ? 'selected' : '' }}>{{ $lbl }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold mb-1">Retensi Aktif / Inaktif (Thn)</label>
+                                <div class="input-group input-group-sm">
+                                    <input type="number" id="pm-retention-active" min="0" max="100" value="1" class="form-control">
+                                    <input type="number" id="pm-retention-inactive" min="0" max="100" value="2" class="form-control">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold mb-1">Hak Cipta / Lisensi</label>
+                                <input type="text" id="pm-copyright" class="form-control form-control-sm" value="Hak Cipta LPP TVRI Stasiun Maluku">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold mb-1">Penanggung Jawab / Kontributor</label>
+                                <input type="text" id="pm-responsible" class="form-control form-control-sm" placeholder="Otomatis mengikuti nama produser">
+                            </div>
                             <div class="col-12">
                                 <label class="form-label fw-semibold mb-1">Catatan</label>
                                 <textarea id="pm-notes" rows="2" class="form-control form-control-sm" placeholder="Catatan tambahan arsip / revisi / teknis..."></textarea>
@@ -675,6 +746,7 @@
                         <h6 class="fw-bold text-navy border-bottom pb-2 mb-2"><i class="fas fa-circle-info text-danger me-1"></i> Metadata Materi Promo</h6>
                         <table class="table table-sm table-striped small mb-3"><tbody id="pdet-meta"></tbody></table>
                         <div id="pdet-actions" class="d-flex flex-wrap gap-2"></div>
+                        <div id="pdet-integrity-audit-box" class="mt-3 d-none"></div>
                     </div>
                 </div>
             </div>
