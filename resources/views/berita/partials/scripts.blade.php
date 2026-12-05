@@ -3,6 +3,9 @@
     let NEWS_AUTH = @json($isAuthenticated);
     let ACTIVE_MODULE = 'dashboard';
     let ACTIVE_FOLDER_ID = null;
+    let ACTIVE_FOLDER_PAKET = null;
+    let ACTIVE_COLLECTION_PAKET = 'all';
+    let ACTIVE_BUKTI_PAKET = 'all';
 
     const NEWS_ROUTES = {
         login: @json(route('berita.auth.login')),
@@ -34,8 +37,8 @@
 
     const MODULE_TITLES = {
         dashboard: ['Dashboard Arsip Unit Kerja Berita', 'Statistik, grafik pertumbuhan, kontribusi reporter, dan aktivitas pengarsipan terbaru'],
-        kategori: ['Kategori Berita', 'Pengelompokan arsip berita berdasarkan bidang liputan'],
-        folder: ['Folder Explorer', 'Pengelolaan struktur direktori dan penjelajahan arsip berita'],
+        kategori: ['Tambah Paket Berita', 'Kelola daftar nama paket berita dan unggah arsip langsung sesuai nama paket'],
+        folder: ['Folder Paket Berita', 'Kelompokkan dan telusuri arsip otomatis dalam folder sesuai nama paket (mis. Paket Inspirasi Indonesia)'],
         pencarian: ['Pencarian Arsip', 'Pencarian lanjutan berdasarkan 18 metadata arsip audio visual'],
         upload: ['Upload Arsip Baru', 'Unggah video, audio, foto jurnalistik, dan dokumen berita ke penyimpanan privat'],
         bukti_tayang: ['Bukti Tayang Berita', 'Verifikasi dan dokumentasi bukti penayangan berita Unit Kerja Berita TVRI Maluku'],
@@ -109,6 +112,7 @@
         document.getElementById(`nnav-${mod}`)?.classList.add('active');
 
         if (COLLECTION_CONFIG[mod]) {
+            ACTIVE_COLLECTION_PAKET = 'all';
             document.getElementById('news-mod-collection').classList.remove('d-none');
             document.getElementById('news-header-title').textContent = COLLECTION_CONFIG[mod].title;
             document.getElementById('news-header-subtitle').textContent = COLLECTION_CONFIG[mod].subtitle;
@@ -207,19 +211,27 @@
         });
     }
 
+    function cleanNewsFolderName(name) {
+        return String(name || '').replace(/\s*\b20\d{2}\b\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    }
+    function realtimeNewsFolderPath(path) {
+        const yr = String(new Date().getFullYear());
+        const raw = String(path || `/${yr}`);
+        return raw.replace(/\/20\d{2}(?=\/|$)/g, `/${yr}`);
+    }
+
     function populateNewsSelects() {
         const cats = NEWS_STATE.categories || [];
         const folders = NEWS_STATE.folders || [];
         const archives = NEWS_STATE.archives || [];
 
-        const catOpts = `<option value="">-- Pilih Kategori --</option>` + cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
         const searchCat = document.getElementById('search-meta-category');
         if (searchCat) searchCat.innerHTML = `<option value="all">Semua Kategori</option>` + cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
-        const upCat = document.getElementById('up-category');
-        if (upCat) upCat.innerHTML = catOpts;
+        const upCatList = document.getElementById('up-category-list');
+        if (upCatList) upCatList.innerHTML = cats.map(c => `<option value="${esc(c.name)}"></option>`).join('');
 
         const upFol = document.getElementById('up-folder');
-        if (upFol) upFol.innerHTML = `<option value="">-- Root Arsip --</option>` + folders.map(f => `<option value="${f.id}">${esc(f.name)} (${esc(f.path)})</option>`).join('');
+        if (upFol) upFol.innerHTML = `<option value="">-- Root Arsip --</option>` + folders.map(f => `<option value="${f.id}">${esc(cleanNewsFolderName(f.name))}</option>`).join('');
 
         const loanSel = document.getElementById('loan-archive-id');
         if (loanSel) loanSel.innerHTML = archives.map(a => `<option value="${a.id}">[${esc(a.archive_number)}] ${esc(a.title)}</option>`).join('');
@@ -360,41 +372,249 @@
                 a.title.toLowerCase().includes(q) ||
                 a.archive_number.toLowerCase().includes(q) ||
                 a.reporter_name.toLowerCase().includes(q) ||
+                (a.category_name || '').toLowerCase().includes(q) ||
                 (a.keywords || '').toLowerCase().includes(q)
             );
         }
 
-        grid.innerHTML = list.length ? list.map(a => buildArchiveCard(a)).join('')
-            : `<div class="col-12 text-center py-5 text-muted small"><i class="fas fa-folder-open fs-2 mb-2 d-block"></i>Belum ada arsip pada koleksi ini.</div>`;
+        // Urutkan otomatis berdasarkan penginputan Judul Berita (A-Z, numerik alami)
+        list = [...list].sort((x, y) =>
+            String(x.title || '').localeCompare(String(y.title || ''), 'id', { numeric: true, sensitivity: 'base' })
+        );
+
+        // Ringkasan Nama Paket & Jumlah Paket (otomatis memasukkan semua paket dari Tambah Paket)
+        const allForSummary = list;
+        const summaryEl = document.getElementById('collection-paket-summary');
+        if (summaryEl) {
+            const paketCounts = {};
+            (NEWS_STATE.categories || []).forEach(c => {
+                const n = String(c.name || '').trim();
+                if (n) paketCounts[n] = 0;
+            });
+            allForSummary.forEach(item => {
+                const paketName = (item.category_name || '').trim();
+                if (paketName && paketName.toLowerCase() !== 'umum' && paketName.toLowerCase() !== 'paket umum') {
+                    paketCounts[paketName] = (paketCounts[paketName] || 0) + 1;
+                }
+            });
+            delete paketCounts['Umum'];
+            delete paketCounts['Paket Umum'];
+            const hasAny = Object.keys(paketCounts).length > 0;
+            if (hasAny) {
+                if (ACTIVE_COLLECTION_PAKET !== 'all' && !(ACTIVE_COLLECTION_PAKET in paketCounts)) {
+                    ACTIVE_COLLECTION_PAKET = 'all';
+                }
+                const paketBadges = Object.entries(paketCounts)
+                    .sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true, sensitivity: 'base' }))
+                    .map(([name, count]) => {
+                        const isActive = ACTIVE_COLLECTION_PAKET === name;
+                        return `<button type="button" data-paket="${esc(name)}" onclick="filterCollectionPaket(this.dataset.paket)" class="badge border fw-semibold ${isActive ? 'bg-danger text-white border-danger' : 'bg-white text-navy'}" style="cursor:pointer;" title="Buka folder ${esc(formatPaketFolderLabel(name))}"><i class="fas fa-folder${isActive ? '-open' : ''} me-1 text-warning"></i>${esc(formatPaketFolderLabel(name))}: <span class="${isActive ? 'text-white' : 'text-danger'}">${count}</span></button>`;
+                    })
+                    .join('');
+                summaryEl.innerHTML = `
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        ${paketBadges}
+                    </div>
+                    <span class="text-muted" style="font-size:11px;"><i class="fas fa-arrow-down-a-z me-1 text-primary"></i>Urutan Nama File: Judul Berita (A–Z)</span>
+                `;
+                summaryEl.classList.remove('d-none');
+            } else {
+                summaryEl.innerHTML = '';
+                summaryEl.classList.add('d-none');
+            }
+        }
+
+        if (ACTIVE_COLLECTION_PAKET !== 'all') {
+            list = list.filter(item => (item.category_name || 'Umum').trim() === ACTIVE_COLLECTION_PAKET);
+        }
+
+        const emptyBtn = (ACTIVE_COLLECTION_PAKET !== 'all' && hasNewsPerm('upload_archive'))
+            ? `<div class="mt-2"><button type="button" data-paket="${esc(ACTIVE_COLLECTION_PAKET)}" onclick="uploadToNewsPaket(this.dataset.paket)" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-cloud-arrow-up me-1"></i> Upload ke ${esc(formatPaketFolderLabel(ACTIVE_COLLECTION_PAKET))}</button></div>`
+            : '';
+
+        grid.innerHTML = list.length ? list.map((a, idx) => buildArchiveCard(a, idx)).join('')
+            : `<div class="col-12 text-center py-5 text-muted small"><i class="fas fa-folder-open fs-2 mb-2 d-block text-warning"></i>Belum ada arsip pada ${ACTIVE_COLLECTION_PAKET !== 'all' ? esc(formatPaketFolderLabel(ACTIVE_COLLECTION_PAKET)) : 'koleksi ini'}.${emptyBtn}</div>`;
     }
 
-    function buildArchiveCard(a) {
+    function filterCollectionPaket(paketName) {
+        ACTIVE_COLLECTION_PAKET = (ACTIVE_COLLECTION_PAKET === paketName) ? 'all' : (paketName || 'all');
+        renderActiveCollection();
+    }
+
+    function openUploadFromNewsCollection() {
+        if (ACTIVE_COLLECTION_PAKET && ACTIVE_COLLECTION_PAKET !== 'all' && ACTIVE_COLLECTION_PAKET !== 'Umum') {
+            uploadToNewsPaket(ACTIVE_COLLECTION_PAKET);
+        } else {
+            switchNewsModule('upload');
+            document.getElementById('up-title')?.focus();
+        }
+    }
+
+    const NEWS_FALLBACK_THUMB = 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=600&auto=format&fit=crop';
+
+    function isNewsImageArchive(a) {
+        if (!a) return false;
+        if (a.is_image_media) return true;
+        if (/^image\//i.test(a.mime_type || '')) return true;
+        const fmt = String(a.file_format || '').toUpperCase();
+        if (['JPG', 'JPEG', 'PNG', 'GIF', 'WEBP', 'BMP', 'SVG'].includes(fmt)) return true;
+        return /\.(jpe?g|png|gif|webp|bmp|svg)(\?.*)?$/i.test(a.media_url || a.original_filename || '');
+    }
+
+    function getNewsThumbUrl(a) {
+        if (!a) return '';
+        if (a.thumbnail_url) return a.thumbnail_url;
+        if (isNewsImageArchive(a) && a.media_url) return a.media_url;
+        return '';
+    }
+
+    function buildOrderedNewsFileName(a, idx) {
+        const seq = String((idx ?? 0) + 1).padStart(2, '0');
+        const cleanTitle = String(a.title || 'Tanpa_Judul')
+            .trim()
+            .replace(/\s+/g, '_')
+            .replace(/[^A-Za-z0-9_\-]/g, '');
+        const ext = String(a.file_format || 'file').toLowerCase().replace(/[^a-z0-9]/g, '') || 'file';
+        return `${seq}_${cleanTitle || 'Arsip'}.${ext}`;
+    }
+
+    function canEditNewsArchive(a) {
+        if (!a || !NEWS_STATE.user) return false;
+        if (hasNewsPerm('edit_any_archive')) return true;
+        return hasNewsPerm('edit_own_archive') && NEWS_STATE.user.id === a.uploaded_by;
+    }
+
+    function openEditNewsArchive(id) {
+        const a = (NEWS_STATE.archives || []).find(item => item.id === id);
+        if (!a) return;
+        const folSel = document.getElementById('ed-folder');
+        if (folSel) {
+            folSel.innerHTML = `<option value="">-- Root Arsip --</option>` + (NEWS_STATE.folders || []).map(f => `<option value="${f.id}">${esc(cleanNewsFolderName(f.name))}</option>`).join('');
+            folSel.value = a.news_folder_id || '';
+        }
+        document.getElementById('news-edit-modal-title').innerHTML = `<i class="fas fa-pen me-2 text-warning"></i>Edit Arsip Berita — ${esc(a.archive_number)}`;
+        document.getElementById('ed-id').value = a.id;
+        document.getElementById('ed-title').value = a.title || '';
+        document.getElementById('ed-category').value = (a.category_name && a.category_name !== 'Umum') ? a.category_name : '';
+        document.getElementById('ed-media-type').value = a.media_type || 'video';
+        document.getElementById('ed-section').value = a.archive_section || 'berita';
+        document.getElementById('ed-status').value = a.status || 'tersedia';
+        document.getElementById('ed-coverage-date').value = a.coverage_date || '';
+        document.getElementById('ed-production-date').value = a.production_date || '';
+        document.getElementById('ed-broadcast-date').value = a.broadcast_date || '';
+        document.getElementById('ed-reporter').value = a.reporter_name || '';
+        document.getElementById('ed-cameraman').value = a.cameraman_name || '';
+        document.getElementById('ed-editor').value = a.editor_name || '';
+        document.getElementById('ed-source').value = a.source_person || '';
+        document.getElementById('ed-location').value = a.location || '';
+        document.getElementById('ed-duration').value = a.media_duration || '';
+        document.getElementById('ed-format').value = a.file_format || '';
+        document.getElementById('ed-external-url').value = a.external_media_url || '';
+        document.getElementById('ed-keywords').value = a.keywords || '';
+        document.getElementById('ed-description').value = a.description || '';
+        document.getElementById('ed-restricted').checked = !!a.is_restricted;
+        const mf = document.getElementById('ed-media-file'); if (mf) mf.value = '';
+        const tf = document.getElementById('ed-thumb-file'); if (tf) tf.value = '';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalNewsEdit')).show();
+    }
+
+    async function handleUpdateNewsArchive(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btn-news-edit-submit');
+        btn.disabled = true;
+        const id = document.getElementById('ed-id').value;
+        const fd = new FormData();
+        fd.append('title', document.getElementById('ed-title').value.trim());
+        const catInput = (document.getElementById('ed-category')?.value || '').trim();
+        if (catInput) {
+            const matchedCat = (NEWS_STATE.categories || []).find(c => String(c.name || '').trim().toLowerCase() === catInput.toLowerCase());
+            if (matchedCat) fd.append('news_category_id', matchedCat.id);
+            else fd.append('category_name', catInput);
+        }
+        const folId = document.getElementById('ed-folder').value;
+        if (folId) fd.append('news_folder_id', folId);
+        fd.append('media_type', document.getElementById('ed-media-type').value);
+        fd.append('archive_section', document.getElementById('ed-section').value);
+        fd.append('status', document.getElementById('ed-status').value);
+        fd.append('coverage_date', document.getElementById('ed-coverage-date').value);
+        if (document.getElementById('ed-production-date').value) fd.append('production_date', document.getElementById('ed-production-date').value);
+        if (document.getElementById('ed-broadcast-date').value) fd.append('broadcast_date', document.getElementById('ed-broadcast-date').value);
+        fd.append('reporter_name', document.getElementById('ed-reporter').value.trim());
+        fd.append('cameraman_name', document.getElementById('ed-cameraman').value.trim());
+        fd.append('editor_name', document.getElementById('ed-editor').value.trim());
+        fd.append('source_person', document.getElementById('ed-source').value.trim());
+        fd.append('location', document.getElementById('ed-location').value.trim());
+        fd.append('media_duration', document.getElementById('ed-duration').value.trim());
+        fd.append('file_format', document.getElementById('ed-format').value.trim());
+        fd.append('keywords', document.getElementById('ed-keywords').value.trim());
+        fd.append('description', document.getElementById('ed-description').value.trim());
+        fd.append('is_restricted', document.getElementById('ed-restricted').checked ? '1' : '0');
+        const extUrl = (document.getElementById('ed-external-url')?.value || '').trim();
+        if (extUrl) fd.append('external_media_url', extUrl);
+        const mediaFile = document.getElementById('ed-media-file')?.files?.[0];
+        if (mediaFile) fd.append('media_file', mediaFile);
+        const thumbFile = document.getElementById('ed-thumb-file')?.files?.[0];
+        if (thumbFile) fd.append('thumbnail_file', thumbFile);
+
+        try {
+            const res = await fetch(`${NEWS_ROUTES.archivesBase}/${id}`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getNewsCsrf() },
+                body: fd,
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                const firstErr = json.errors ? Object.values(json.errors).flat()[0] : null;
+                throw new Error(firstErr || json.message || 'Gagal memperbarui arsip.');
+            }
+            NEWS_STATE = json.data;
+            bootstrap.Modal.getInstance(document.getElementById('modalNewsEdit'))?.hide();
+            renderAllNewsroom();
+            notifyNews(json.message);
+        } catch (err) {
+            notifyNews(err.message, true);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function buildArchiveCard(a, idx = 0) {
         const mediaIcon = a.media_type === 'video' ? 'fa-play-circle text-danger'
             : a.media_type === 'audio' ? 'fa-volume-high text-primary'
             : a.media_type === 'foto' ? 'fa-image text-success'
             : 'fa-file-pdf text-warning';
-        const thumb = a.thumbnail_url || 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=600&auto=format&fit=crop';
+        const thumb = getNewsThumbUrl(a) || NEWS_FALLBACK_THUMB;
         const statusCls = a.status === 'dipinjam' ? 'text-bg-warning' : a.status === 'terbatas' ? 'text-bg-danger' : 'text-bg-success';
+        const seqLabel = String(idx + 1).padStart(2, '0');
+        const paketName = a.category_name || 'Paket Umum';
+        const orderedFileName = buildOrderedNewsFileName(a, idx);
 
         return `
-            <div class="col-sm-6 col-xl-4">
+            <div class="col-sm-6 col-lg-4 col-xl-3">
                 <div class="card border shadow-sm h-100 overflow-hidden" style="cursor:pointer;" onclick="openArchiveDetail(${a.id})">
-                    <div class="position-relative">
-                        <img src="${esc(thumb)}" class="w-100 archive-card-thumb" alt="${esc(a.title)}">
-                        <span class="badge bg-dark bg-opacity-75 position-absolute top-0 start-0 m-2 font-monospace">${esc(a.archive_number)}</span>
-                        <span class="badge ${statusCls} position-absolute top-0 end-0 m-2">${esc(a.status_label)}</span>
-                        <span class="badge bg-navy position-absolute bottom-0 end-0 m-2">${esc(a.file_format)} • ${esc(a.media_duration || '-')}</span>
+                    <div class="position-relative archive-card-thumb-wrap">
+                        <img src="${esc(thumb)}" onerror="this.onerror=null;this.src='${NEWS_FALLBACK_THUMB}';" class="archive-card-thumb" alt="${esc(a.title)}">
+                        <span class="badge bg-dark bg-opacity-75 position-absolute top-0 start-0 m-1 font-monospace" style="font-size:9.5px;">#${seqLabel} • ${esc(a.archive_number)}</span>
+                        <span class="badge ${statusCls} position-absolute top-0 end-0 m-1" style="font-size:9.5px;">${esc(a.status_label)}</span>
+                        <span class="badge bg-navy position-absolute bottom-0 end-0 m-1" style="font-size:9.5px;">${esc(a.file_format)} • ${esc(a.media_duration || '-')}</span>
                     </div>
-                    <div class="card-body d-flex flex-column p-3">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="badge text-bg-light border text-navy" style="font-size:10px;"><i class="fas ${mediaIcon} me-1"></i>${esc(a.media_type_label)}</span>
-                            <small class="text-muted" style="font-size:10.5px;">${esc(a.coverage_date || '-')}</small>
+                    <div class="card-body d-flex flex-column" style="padding:10px 12px;">
+                        <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
+                            <span class="badge text-bg-light border text-navy text-truncate" style="font-size:9.5px;"><i class="fas ${mediaIcon} me-1"></i>${esc(a.media_type_label)}</span>
+                            <small class="text-muted flex-shrink-0" style="font-size:10px;">${esc(a.coverage_date || '-')}</small>
                         </div>
-                        <h6 class="fw-bold text-navy mb-1" style="font-size:13.5px;">${esc(a.title)}</h6>
-                        <p class="text-muted small mb-2" style="font-size:11.5px;">${esc((a.description || '').slice(0, 105))}...</p>
-                        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center gap-2" style="font-size:11px;">
+                        <div class="d-flex align-items-center gap-1 mb-1" style="font-size:10.5px;">
+                            <span class="badge bg-navy-subtle text-navy border" style="font-size:9.5px;"><i class="fas fa-box-archive me-1 text-danger"></i>Paket: ${esc(paketName)}</span>
+                        </div>
+                        <h6 class="fw-bold text-navy mb-1" style="font-size:12.5px; line-height:1.3;">${esc(a.title)}</h6>
+                        <div class="font-monospace text-primary bg-light border rounded px-2 py-1 mb-1 text-truncate" style="font-size:10px;" title="Nama File: ${esc(orderedFileName)}">
+                            <i class="fas fa-file-signature me-1 text-muted"></i>${esc(orderedFileName)}
+                        </div>
+                        <p class="text-muted small mb-2" style="font-size:11px; line-height:1.35;">${esc((a.description || '').slice(0, 85))}${(a.description || '').length > 85 ? '...' : ''}</p>
+                        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center gap-1" style="font-size:10.5px;">
                             <span class="text-secondary text-truncate"><i class="fas fa-user-pen me-1"></i>${esc(a.reporter_name)}</span>
-                            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                ${canEditNewsArchive(a) ? `<button type="button" onclick="event.stopPropagation(); openEditNewsArchive(${a.id})" class="badge text-bg-light border text-navy" title="Edit Arsip"><i class="fas fa-pen"></i></button>` : ''}
                                 ${a.external_media_url ? `<a href="${esc(a.external_media_url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" class="badge text-bg-primary text-decoration-none" title="Buka Tautan Media Eksternal"><i class="fas fa-link me-1"></i>Link</a>` : ''}
                                 <span class="fw-bold text-danger">Putar &amp; Detail <i class="fas fa-angle-right"></i></span>
                             </div>
@@ -422,24 +642,39 @@
         const playerBox = document.getElementById('det-media-player-box');
         const extLink = a.external_media_url || '';
         const primaryUrl = a.media_url || extLink;
+        const thumbUrl = getNewsThumbUrl(a);
+        const isImage = isNewsImageArchive(a);
         const isDriveUrl = /drive\.google\.com/i.test(primaryUrl);
         const driveFileMatch = primaryUrl.match(/drive\.google\.com\/file\/d\/([^\/?#]+)/i);
         const ytMatch = primaryUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{6,})/i);
 
-        if (ytMatch) {
+        if (a.is_private_file && isImage && a.media_url) {
+            playerBox.innerHTML = `
+                <div class="w-100 text-center">
+                    <img src="${esc(a.media_url)}" class="img-fluid w-100" style="max-height:360px; object-fit:contain;" alt="${esc(a.title)}">
+                    ${extLink ? `<div class="p-2 bg-black bg-opacity-50 d-flex justify-content-center"><a href="${esc(extLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-warning text-dark fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka Tautan Media Eksternal</a></div>` : ''}
+                </div>`;
+        } else if (ytMatch) {
             playerBox.innerHTML = `<iframe src="https://www.youtube.com/embed/${esc(ytMatch[1])}" class="w-100 border-0" style="height:340px;" allowfullscreen></iframe>`;
         } else if (driveFileMatch) {
             playerBox.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(driveFileMatch[1])}/preview" class="w-100 border-0" style="height:340px;" allow="autoplay"></iframe>`;
         } else if (isDriveUrl) {
-            playerBox.innerHTML = `
+            playerBox.innerHTML = thumbUrl ? `
+                <div class="w-100 text-center">
+                    <img src="${esc(thumbUrl)}" class="img-fluid w-100" style="max-height:310px; object-fit:contain;" alt="${esc(a.title)}">
+                    <div class="p-2 bg-black bg-opacity-75 d-flex flex-wrap align-items-center justify-content-between gap-2 px-3">
+                        <span class="small text-white-50 text-truncate"><i class="fab fa-google-drive text-warning me-1"></i>${esc(a.title)}</span>
+                        <a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka Tautan Google Drive</a>
+                    </div>
+                </div>` : `
                 <div class="p-4 text-center w-100">
                     <i class="fab fa-google-drive fa-3x text-warning mb-3"></i>
                     <div class="fw-bold mb-1">${esc(a.title)}</div>
                     <div class="small text-white-50 mb-3 text-break">${esc(primaryUrl)}</div>
                     <a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka Tautan Google Drive</a>
                 </div>`;
-        } else if (a.media_type === 'video' && primaryUrl) {
-            playerBox.innerHTML = `<video controls playsinline class="w-100" style="max-height:360px;" poster="${esc(a.thumbnail_url || '')}"><source src="${esc(primaryUrl)}" type="${esc(a.mime_type || 'video/mp4')}">Browser Anda tidak mendukung HTML5 Video Player.</video>`;
+        } else if (a.media_type === 'video' && primaryUrl && !isImage) {
+            playerBox.innerHTML = `<video controls playsinline class="w-100" style="max-height:360px;" poster="${esc(thumbUrl)}"><source src="${esc(primaryUrl)}" type="${esc(a.mime_type || 'video/mp4')}">Browser Anda tidak mendukung HTML5 Video Player.</video>`;
         } else if (a.media_type === 'audio' && primaryUrl) {
             playerBox.innerHTML = `
                 <div class="p-4 text-center w-100">
@@ -448,8 +683,14 @@
                     <div class="small text-white-50 mb-3">HTML5 Audio Player • Durasi ${esc(a.media_duration || '-')}</div>
                     <audio controls class="w-100"><source src="${esc(primaryUrl)}" type="${esc(a.mime_type || 'audio/mpeg')}">Browser tidak mendukung HTML5 Audio Player.</audio>
                 </div>`;
-        } else if (a.media_type === 'foto' && (primaryUrl || a.thumbnail_url)) {
-            playerBox.innerHTML = `<img src="${esc(primaryUrl || a.thumbnail_url)}" class="img-fluid w-100" style="max-height:360px; object-fit:contain;" alt="${esc(a.title)}">`;
+        } else if ((a.media_type === 'foto' || isImage) && (primaryUrl || thumbUrl)) {
+            playerBox.innerHTML = `<img src="${esc(isImage ? (a.media_url || thumbUrl) : (thumbUrl || primaryUrl))}" class="img-fluid w-100" style="max-height:360px; object-fit:contain;" alt="${esc(a.title)}">`;
+        } else if (thumbUrl) {
+            playerBox.innerHTML = `
+                <div class="w-100 text-center">
+                    <img src="${esc(thumbUrl)}" class="img-fluid w-100" style="max-height:310px; object-fit:contain;" alt="${esc(a.title)}">
+                    ${primaryUrl ? `<div class="p-2 bg-black bg-opacity-75"><a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka / Unduh Media</a></div>` : ''}
+                </div>`;
         } else {
             playerBox.innerHTML = `
                 <div class="p-4 text-center">
@@ -490,6 +731,9 @@
         if (a.media_url && a.media_url !== extLink) {
             btns += `<a href="${esc(a.media_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-navy"><i class="fas fa-download me-1"></i> Buka / Unduh Media</a>`;
         }
+        if (canEditNewsArchive(a)) {
+            btns += `<button type="button" onclick="bootstrap.Modal.getInstance(document.getElementById('modalNewsDetail'))?.hide(); openEditNewsArchive(${a.id});" class="btn btn-sm btn-outline-primary"><i class="fas fa-pen me-1"></i> Edit Arsip</button>`;
+        }
         if (hasNewsPerm('delete_archive')) {
             btns += `<button onclick="deleteNewsArchive(${a.id})" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash me-1"></i> Hapus Arsip</button>`;
         }
@@ -502,50 +746,152 @@
         bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 
-    // 10. KATEGORI BERITA
+    // 10. TAMBAH PAKET / KATEGORI BERITA
+    function uploadToNewsPaket(paketName) {
+        switchNewsModule('upload');
+        const catInput = document.getElementById('up-category');
+        if (catInput) catInput.value = paketName || '';
+        document.getElementById('up-title')?.focus();
+        notifyNews(`Form upload siap untuk paket "${paketName}".`);
+    }
+
     function renderCategoriesTable() {
-        const cats = NEWS_STATE.categories || [];
+        const cats = [...(NEWS_STATE.categories || [])].sort((a, b) =>
+            String(a.name || '').localeCompare(String(b.name || ''), 'id', { numeric: true, sensitivity: 'base' })
+        );
         const canManage = hasNewsPerm('manage_categories');
-        document.getElementById('news-categories-table').innerHTML = cats.map(c => `
+        const canUpload = hasNewsPerm('upload_archive');
+        const badge = document.getElementById('news-paket-total-badge');
+        if (badge) badge.textContent = `${cats.length} Paket`;
+
+        const tbody = document.getElementById('news-categories-table');
+        if (!tbody) return;
+        tbody.innerHTML = cats.length ? cats.map((c, idx) => `
             <tr>
+                <td class="font-monospace text-muted fw-semibold">${String(idx + 1).padStart(2, '0')}</td>
                 <td><span class="badge me-2" style="background:${esc(c.color)};">&nbsp;</span><strong>${esc(c.name)}</strong></td>
                 <td class="text-muted">${esc(c.description || '-')}</td>
                 <td class="text-center"><span class="badge text-bg-light border">${c.archives_count} arsip</span></td>
-                <td class="text-end">${canManage ? `<button onclick="deleteCategory(${c.id})" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>` : '<span class="text-muted">-</span>'}</td>
+                <td class="text-end text-nowrap">
+                    ${canUpload ? `<button type="button" data-paket="${esc(c.name)}" onclick="uploadToNewsPaket(this.dataset.paket)" class="btn btn-sm btn-tvri-red me-1" title="Upload arsip ke paket ini"><i class="fas fa-cloud-arrow-up me-1"></i> Upload</button>` : ''}
+                    ${canManage ? `<button type="button" onclick="deleteCategory(${c.id})" class="btn btn-sm btn-outline-danger" title="Hapus paket"><i class="fas fa-trash"></i></button>` : ''}
+                </td>
             </tr>
-        `).join('');
+        `).join('') : `<tr><td colspan="5" class="text-center py-4 text-muted">Belum ada nama paket berita. Tambahkan paket baru di formulir sebelah kiri.</td></tr>`;
     }
 
-    // 11. FOLDER EXPLORER
+    // 11. FOLDER PAKET EXPLORER
+    function formatPaketFolderLabel(name) {
+        const clean = String(name || 'Umum').trim();
+        return /^paket\s+/i.test(clean) ? clean : `Paket ${clean}`;
+    }
+
     function renderFolderExplorer() {
+        const allArchives = NEWS_STATE.archives || [];
+        const cats = [...(NEWS_STATE.categories || [])].sort((a, b) =>
+            String(a.name || '').localeCompare(String(b.name || ''), 'id', { numeric: true, sensitivity: 'base' })
+        );
         const folders = NEWS_STATE.folders || [];
         const tree = document.getElementById('news-folder-tree');
-        let html = `<button onclick="selectFolder(null)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${ACTIVE_FOLDER_ID === null ? 'active bg-navy border-navy' : ''}">
-            <span><i class="fas fa-folder-open me-2 text-warning"></i>Semua Folder</span>
-            <span class="badge text-bg-light text-dark">${(NEWS_STATE.archives || []).length}</span>
+        if (!tree) return;
+
+        const isAllActive = ACTIVE_FOLDER_ID === null && ACTIVE_FOLDER_PAKET === null;
+        let html = `<button onclick="selectFolder(null)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${isAllActive ? 'active bg-navy border-navy' : ''}">
+            <span><i class="fas fa-folder-open me-2 text-warning"></i>Semua Folder Paket</span>
+            <span class="badge text-bg-light text-dark">${allArchives.length}</span>
         </button>`;
 
-        html += folders.map(f => `
-            <button onclick="selectFolder(${f.id})" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${ACTIVE_FOLDER_ID === f.id ? 'active bg-navy border-navy' : ''}">
-                <span class="text-truncate"><i class="fas ${f.is_restricted ? 'fa-folder-minus text-danger' : 'fa-folder text-warning'} me-2"></i>${esc(f.name)}</span>
-                <span class="badge text-bg-light text-dark">${f.archives_count}</span>
-            </button>
-        `).join('');
+        // Folder otomatis berdasarkan Nama Paket / Kategori (seperti Paket Inspirasi Indonesia)
+        if (cats.length) {
+            html += `<div class="list-group-item bg-light text-uppercase fw-bold text-muted py-1" style="font-size:10px; letter-spacing:0.06em;">Folder Berdasarkan Nama Paket</div>`;
+            html += cats.map(c => {
+                const count = allArchives.filter(a => String(a.news_category_id) === String(c.id) || (a.category_name || '').toLowerCase() === (c.name || '').toLowerCase()).length;
+                const active = ACTIVE_FOLDER_PAKET === c.name;
+                return `<button type="button" data-paket="${esc(c.name)}" onclick="selectPaketFolder(this.dataset.paket)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${active ? 'active bg-navy border-navy' : ''}">
+                    <span class="text-truncate"><i class="fas fa-folder${active ? '-open' : ''} me-2 text-warning"></i>${esc(formatPaketFolderLabel(c.name))}</span>
+                    <span class="badge text-bg-light text-dark">${count}</span>
+                </button>`;
+            }).join('');
+        }
+
+        // Folder tambahan manual yang tidak duplikat dengan nama paket
+        const catFolderNames = new Set(cats.flatMap(c => [String(c.name || '').toLowerCase(), formatPaketFolderLabel(c.name).toLowerCase()]));
+        const extraFolders = folders.filter(f => !catFolderNames.has(String(f.name || '').toLowerCase()));
+        if (extraFolders.length) {
+            html += `<div class="list-group-item bg-light text-uppercase fw-bold text-muted py-1" style="font-size:10px; letter-spacing:0.06em;">Folder Penyimpanan Lainnya</div>`;
+            html += extraFolders.map(f => `
+                <button onclick="selectFolder(${f.id})" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${ACTIVE_FOLDER_ID === f.id ? 'active bg-navy border-navy' : ''}">
+                    <span class="text-truncate"><i class="fas ${f.is_restricted ? 'fa-folder-minus text-danger' : 'fa-folder text-warning'} me-2"></i>${esc(f.name)}</span>
+                    <span class="badge text-bg-light text-dark">${f.archives_count}</span>
+                </button>
+            `).join('');
+        }
         tree.innerHTML = html;
 
-        const activeFolder = folders.find(f => f.id === ACTIVE_FOLDER_ID);
-        document.getElementById('folder-active-title').innerHTML = `<i class="fas fa-folder-open text-warning me-2"></i>${esc(activeFolder ? activeFolder.name : 'Semua Folder Arsip')}`;
-        document.getElementById('folder-active-path').textContent = activeFolder ? activeFolder.path : '/2026';
+        let list = allArchives;
+        let titleText = 'Semua Folder Paket';
+        let pathText = `/${new Date().getFullYear()}`;
 
-        const list = ACTIVE_FOLDER_ID === null ? (NEWS_STATE.archives || []) : (NEWS_STATE.archives || []).filter(a => a.news_folder_id === ACTIVE_FOLDER_ID);
+        if (ACTIVE_FOLDER_PAKET !== null) {
+            const matchedCat = cats.find(c => c.name === ACTIVE_FOLDER_PAKET);
+            titleText = formatPaketFolderLabel(ACTIVE_FOLDER_PAKET);
+            pathText = `/${new Date().getFullYear()}/${ACTIVE_FOLDER_PAKET.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+            list = allArchives.filter(a =>
+                (matchedCat && String(a.news_category_id) === String(matchedCat.id)) ||
+                String(a.category_name || '').toLowerCase() === ACTIVE_FOLDER_PAKET.toLowerCase()
+            );
+        } else if (ACTIVE_FOLDER_ID !== null) {
+            const activeFolder = folders.find(f => f.id === ACTIVE_FOLDER_ID);
+            titleText = activeFolder ? cleanNewsFolderName(activeFolder.name) : 'Folder Arsip';
+            pathText = activeFolder ? realtimeNewsFolderPath(activeFolder.path) : `/${new Date().getFullYear()}`;
+            list = allArchives.filter(a => a.news_folder_id === ACTIVE_FOLDER_ID);
+        }
+
+        const q = (document.getElementById('folder-quick-search')?.value || '').trim().toLowerCase();
+        if (q) {
+            list = list.filter(a =>
+                (a.title || '').toLowerCase().includes(q) ||
+                (a.archive_number || '').toLowerCase().includes(q) ||
+                (a.reporter_name || '').toLowerCase().includes(q) ||
+                (a.category_name || '').toLowerCase().includes(q)
+            );
+        }
+
+        list = [...list].sort((x, y) =>
+            String(x.title || '').localeCompare(String(y.title || ''), 'id', { numeric: true, sensitivity: 'base' })
+        );
+
+        document.getElementById('folder-active-title').innerHTML = `<i class="fas fa-folder-open text-warning me-2"></i>${esc(titleText)}`;
+        document.getElementById('folder-active-path').textContent = pathText;
         document.getElementById('folder-items-count').textContent = `${list.length} berkas`;
-        document.getElementById('folder-archives-list').innerHTML = list.length ? list.map(a => buildArchiveCard(a)).join('')
-            : `<div class="col-12 text-center py-4 text-muted small">Folder ini masih kosong.</div>`;
+        document.getElementById('folder-archives-list').innerHTML = list.length ? list.map((a, idx) => buildArchiveCard(a, idx)).join('')
+            : `<div class="col-12 text-center py-4 text-muted small"><i class="fas fa-folder-open fs-3 mb-2 d-block text-warning"></i>Folder ini masih kosong. Klik <strong>Upload ke Folder</strong> untuk menambahkan file.</div>`;
     }
 
     function selectFolder(id) {
+        ACTIVE_FOLDER_PAKET = null;
         ACTIVE_FOLDER_ID = id;
         renderFolderExplorer();
+    }
+
+    function selectPaketFolder(paketName) {
+        ACTIVE_FOLDER_ID = null;
+        ACTIVE_FOLDER_PAKET = paketName;
+        renderFolderExplorer();
+    }
+
+    function uploadToActiveFolder() {
+        switchNewsModule('upload');
+        if (ACTIVE_FOLDER_PAKET) {
+            const catInput = document.getElementById('up-category');
+            if (catInput) catInput.value = ACTIVE_FOLDER_PAKET;
+            notifyNews(`Siap upload file ke ${formatPaketFolderLabel(ACTIVE_FOLDER_PAKET)}.`);
+        } else if (ACTIVE_FOLDER_ID) {
+            const folSel = document.getElementById('up-folder');
+            if (folSel) folSel.value = ACTIVE_FOLDER_ID;
+            notifyNews('Siap upload file ke folder yang dipilih.');
+        }
+        document.getElementById('up-title')?.focus();
     }
 
     // 12. PENCARIAN METADATA
@@ -602,7 +948,10 @@
                     <div class="text-muted">${esc(a.source_person || '-')}</div>
                 </td>
                 <td><span class="badge ${a.status === 'dipinjam' ? 'text-bg-warning' : a.status === 'terbatas' ? 'text-bg-danger' : 'text-bg-success'}">${esc(a.status_label)}</span></td>
-                <td class="text-end"><button onclick="openArchiveDetail(${a.id})" class="btn btn-sm btn-tvri-navy"><i class="fas fa-play me-1"></i> Detail</button></td>
+                <td class="text-end text-nowrap">
+                    ${canEditNewsArchive(a) ? `<button type="button" onclick="openEditNewsArchive(${a.id})" class="btn btn-sm btn-outline-primary me-1" title="Edit Arsip"><i class="fas fa-pen"></i></button>` : ''}
+                    <button onclick="openArchiveDetail(${a.id})" class="btn btn-sm btn-tvri-navy"><i class="fas fa-play me-1"></i> Detail</button>
+                </td>
             </tr>
         `).join('') : `<tr><td colspan="7" class="text-center py-4 text-muted">Tidak ditemukan arsip yang cocok dengan filter metadata.</td></tr>`;
     }
@@ -717,6 +1066,21 @@
     }
 
     // 16B. BUKTI TAYANG & 16C. META DATA
+    function selectNewsBuktiFolder(paketName) {
+        ACTIVE_BUKTI_PAKET = (ACTIVE_BUKTI_PAKET === paketName) ? 'all' : (paketName || 'all');
+        renderNewsBuktiTayang();
+    }
+
+    function openUploadFromNewsBukti() {
+        switchNewsModule('upload');
+        if (ACTIVE_BUKTI_PAKET && ACTIVE_BUKTI_PAKET !== 'all' && ACTIVE_BUKTI_PAKET !== 'Umum') {
+            const catInput = document.getElementById('up-category');
+            if (catInput) catInput.value = ACTIVE_BUKTI_PAKET;
+            notifyNews(`Form upload siap untuk ${formatPaketFolderLabel(ACTIVE_BUKTI_PAKET)}.`);
+        }
+        document.getElementById('up-title')?.focus();
+    }
+
     function renderNewsBuktiTayang() {
         const q = (document.getElementById('news-bukti-search')?.value || '').trim().toLowerCase();
         const yr = document.getElementById('news-bukti-year')?.value || 'all';
@@ -728,10 +1092,54 @@
             list = list.filter(a => extractArchiveYear(a) === yr);
         }
         if (q) {
-            list = list.filter(a => (a.archive_number + ' ' + a.title + ' ' + a.reporter_name + ' ' + (a.location || '')).toLowerCase().includes(q));
+            list = list.filter(a => (a.archive_number + ' ' + a.title + ' ' + a.reporter_name + ' ' + (a.category_name || '') + ' ' + (a.location || '')).toLowerCase().includes(q));
         }
+
+        // Folder Paket Bar di Bukti Tayang (otomatis memasukkan semua paket dari Tambah Paket)
+        const folderBar = document.getElementById('news-bukti-folder-bar');
+        if (folderBar) {
+            const counts = {};
+            (NEWS_STATE.categories || []).forEach(c => {
+                const n = String(c.name || '').trim();
+                if (n && n.toLowerCase() !== 'umum' && n.toLowerCase() !== 'paket umum') counts[n] = 0;
+            });
+            list.forEach(a => {
+                const p = (a.category_name || '').trim();
+                if (p && p.toLowerCase() !== 'umum' && p.toLowerCase() !== 'paket umum') {
+                    counts[p] = (counts[p] || 0) + 1;
+                }
+            });
+            if (Object.keys(counts).length > 0) {
+                if (ACTIVE_BUKTI_PAKET !== 'all' && !(ACTIVE_BUKTI_PAKET in counts)) {
+                    ACTIVE_BUKTI_PAKET = 'all';
+                }
+                const chips = Object.entries(counts)
+                    .sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true, sensitivity: 'base' }))
+                    .map(([name, count]) => {
+                        const active = ACTIVE_BUKTI_PAKET === name;
+                        return `<button type="button" data-paket="${esc(name)}" onclick="selectNewsBuktiFolder(this.dataset.paket)" class="btn btn-sm py-0 px-2 fw-semibold ${active ? 'btn-tvri-red' : 'btn-white bg-white border text-navy'}" style="font-size:11.5px;"><i class="fas fa-folder${active ? '-open' : ''} me-1 text-warning"></i>${esc(formatPaketFolderLabel(name))} <span class="badge ${active ? 'bg-light text-danger' : 'bg-navy-subtle text-navy'} ms-1">${count}</span></button>`;
+                    }).join('');
+                folderBar.innerHTML = `
+                    <span class="text-muted fw-semibold" style="font-size:11px;"><i class="fas fa-folder-tree me-1 text-navy"></i>Folder Paket:</span>
+                    ${chips}
+                `;
+                folderBar.classList.remove('d-none');
+            } else {
+                folderBar.innerHTML = '';
+                folderBar.classList.add('d-none');
+            }
+        }
+
+        if (ACTIVE_BUKTI_PAKET !== 'all') {
+            list = list.filter(a => (a.category_name || 'Umum').trim() === ACTIVE_BUKTI_PAKET);
+        }
+        list = [...list].sort((x, y) => String(x.title || '').localeCompare(String(y.title || ''), 'id', { numeric: true, sensitivity: 'base' }));
+
         const tbody = document.getElementById('news-bukti-tbody');
         if (!tbody) return;
+        const emptyBuktiBtn = (ACTIVE_BUKTI_PAKET !== 'all' && hasNewsPerm('upload_archive'))
+            ? `<div class="mt-2"><button type="button" onclick="openUploadFromNewsBukti()" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-cloud-arrow-up me-1"></i> Upload ke ${esc(formatPaketFolderLabel(ACTIVE_BUKTI_PAKET))}</button></div>`
+            : '';
         tbody.innerHTML = list.length ? list.map(a => `
             <tr>
                 <td class="font-monospace fw-bold text-danger">${esc(a.archive_number)}</td>
@@ -749,10 +1157,11 @@
                 <td><span class="badge ${a.status === 'dipinjam' ? 'text-bg-warning' : a.status === 'terbatas' ? 'text-bg-danger' : 'text-bg-success'}">${esc(a.status_label)}</span></td>
                 <td class="text-end text-nowrap">
                     ${a.external_media_url ? `<a href="${esc(a.external_media_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-warning text-dark me-1" title="Buka Tautan Media Eksternal"><i class="fas fa-external-link-alt"></i></a>` : ''}
+                    ${canEditNewsArchive(a) ? `<button type="button" onclick="openEditNewsArchive(${a.id})" class="btn btn-sm btn-outline-primary me-1" title="Edit Bukti Tayang"><i class="fas fa-pen"></i></button>` : ''}
                     <button onclick="openArchiveDetail(${a.id})" class="btn btn-sm btn-tvri-navy"><i class="fas fa-play me-1"></i> Bukti / Detail</button>
                 </td>
             </tr>
-        `).join('') : `<tr><td colspan="8" class="text-center py-4 text-muted">Belum ada catatan bukti tayang pada tahun ${yr === 'all' ? 'ini' : esc(yr)}.</td></tr>`;
+        `).join('') : `<tr><td colspan="8" class="text-center py-4 text-muted">Belum ada catatan bukti tayang pada ${ACTIVE_BUKTI_PAKET !== 'all' ? esc(formatPaketFolderLabel(ACTIVE_BUKTI_PAKET)) : ('tahun ' + (yr === 'all' ? 'ini' : esc(yr)))}.${emptyBuktiBtn}</td></tr>`;
     }
 
     function renderNewsMetadata() {
@@ -798,6 +1207,7 @@
                 </td>
                 <td class="text-end text-nowrap">
                     ${item.external_media_url ? `<a href="${esc(item.external_media_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-warning text-dark me-1" title="Buka Tautan Media Eksternal"><i class="fas fa-external-link-alt"></i></a>` : ''}
+                    ${canEditNewsArchive(item) ? `<button type="button" onclick="openEditNewsArchive(${item.id})" class="btn btn-sm btn-outline-primary me-1" title="Edit Arsip"><i class="fas fa-pen"></i></button>` : ''}
                     ${canDelete ? `<button onclick="deleteNewsArchive(${item.id})" class="btn btn-sm btn-outline-danger me-1" title="Hapus"><i class="fas fa-trash"></i></button>` : ''}
                     <button onclick="openArchiveDetail(${item.id})" class="btn btn-sm btn-tvri-navy"><i class="fas fa-circle-info me-1"></i> Detail</button>
                 </td>
@@ -841,8 +1251,15 @@
 
         const fd = new FormData();
         fd.append('title', document.getElementById('up-title').value.trim());
-        const catId = document.getElementById('up-category').value;
-        if (catId) fd.append('news_category_id', catId);
+        const catInput = (document.getElementById('up-category')?.value || '').trim();
+        if (catInput) {
+            const matchedCat = (NEWS_STATE.categories || []).find(c => String(c.name || '').trim().toLowerCase() === catInput.toLowerCase());
+            if (matchedCat) {
+                fd.append('news_category_id', matchedCat.id);
+            } else {
+                fd.append('category_name', catInput);
+            }
+        }
         const folId = document.getElementById('up-folder').value;
         if (folId) fd.append('news_folder_id', folId);
         fd.append('media_type', document.getElementById('up-media-type').value);
@@ -877,7 +1294,10 @@
                 body: fd,
             });
             const json = await res.json();
-            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal mengunggah arsip.');
+            if (!res.ok || !json.success) {
+                const firstErr = json.errors ? Object.values(json.errors).flat()[0] : null;
+                throw new Error(firstErr || json.message || 'Gagal mengunggah arsip.');
+            }
             NEWS_STATE = json.data;
             document.getElementById('form-news-upload').reset();
             renderAllNewsroom();

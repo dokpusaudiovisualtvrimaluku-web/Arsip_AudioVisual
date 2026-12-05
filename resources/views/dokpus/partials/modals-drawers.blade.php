@@ -133,9 +133,12 @@
                         </div>
 
                         <!-- Action Bar Bottom -->
-                        <div class="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+                        <div class="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
                             <button id="modal-btn-save" class="flex-1 flex justify-center items-center gap-2 py-2.5 rounded-lg text-sm font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 transition-colors shadow-sm">
                                 <i class="far fa-bookmark"></i> Simpan Playlist
+                            </button>
+                            <button type="button" onclick="closeArchivePlayer(); openAdminModal(activeArchiveId);" class="px-3.5 h-11 rounded-lg flex justify-center items-center gap-1.5 text-xs font-bold text-tvri-blue bg-blue-50 border border-blue-200 hover:bg-tvri-blue hover:text-white transition-colors shadow-sm" title="Edit Media">
+                                <i class="fas fa-pen"></i> Edit
                             </button>
                             <button onclick="shareArchiveMetadata()" class="w-11 h-11 rounded-lg flex justify-center items-center text-slate-600 bg-white border border-slate-300 hover:text-tvri-blue hover:border-tvri-blue transition-colors shadow-sm" title="Bagikan Tautan">
                                 <i class="fas fa-share-alt"></i>

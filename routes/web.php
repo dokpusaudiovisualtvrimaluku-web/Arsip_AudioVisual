@@ -11,6 +11,33 @@ use App\Http\Controllers\NewsArchiveController;
 use App\Http\Controllers\ProgramEccController;
 use App\Http\Controllers\PromoArchiveController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
+
+// Fallback penyajian file storage publik untuk hosting cPanel (tanpa wajib symlink public/storage)
+Route::get('/storage/{path}', function (string $path) {
+    $normalized = ltrim(str_replace('\\', '/', $path), '/');
+
+    if ($normalized === '' || str_contains($normalized, '..')) {
+        abort(404);
+    }
+
+    $disk = Storage::disk('public');
+    if (! $disk->exists($normalized)) {
+        abort(404);
+    }
+
+    $baseDir = realpath($disk->path(''));
+    $fullPath = realpath($disk->path($normalized));
+
+    if (! $baseDir || ! $fullPath || ! str_starts_with($fullPath, $baseDir)) {
+        abort(404);
+    }
+
+    return $disk->response($normalized, null, [
+        'Cache-Control' => 'public, max-age=86400',
+        'X-Content-Type-Options' => 'nosniff',
+    ]);
+})->where('path', '.*')->name('storage.public');
 
 Route::get('/', [DokpusController::class, 'index'])->name('dokpus.index');
 
@@ -72,6 +99,7 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
         Route::delete('/evaluations/{evaluation}', [ProgramEccController::class, 'destroyEvaluation'])->name('evaluations.destroy');
 
         Route::post('/documents', [ProgramEccController::class, 'storeDocument'])->name('documents.store');
+        Route::post('/documents/{document}', [ProgramEccController::class, 'updateDocument'])->name('documents.update');
         Route::delete('/documents/{document}', [ProgramEccController::class, 'destroyDocument'])->name('documents.destroy');
     });
 
@@ -102,6 +130,7 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
         Route::get('/media/{kmbArchive}', [KmbArchiveController::class, 'streamPrivateMedia'])->name('media');
 
         Route::post('/archives', [KmbArchiveController::class, 'storeArchive'])->name('archives.store');
+        Route::post('/archives/{kmbArchive}', [KmbArchiveController::class, 'updateArchive'])->name('archives.update');
         Route::delete('/archives/{kmbArchive}', [KmbArchiveController::class, 'destroyArchive'])->name('archives.destroy');
 
         Route::post('/categories', [KmbArchiveController::class, 'storeCategory'])->name('categories.store');

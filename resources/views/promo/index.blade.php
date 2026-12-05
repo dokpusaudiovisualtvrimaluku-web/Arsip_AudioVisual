@@ -153,6 +153,7 @@
                 <button onclick="switchPromoModule('upload')" id="pnav-upload" class="promo-nav-item"><i class="fas fa-cloud-arrow-up fa-fw"></i> Upload Arsip Baru</button>
 
                 <div class="promo-nav-group">Sirkulasi, Laporan &amp; Admin</div>
+                <button onclick="switchPromoModule('bukti_tayang')" id="pnav-bukti_tayang" class="promo-nav-item"><i class="fas fa-circle-check fa-fw"></i> Bukti Tayang</button>
                 <button onclick="switchPromoModule('sirkulasi')" id="pnav-sirkulasi" class="promo-nav-item"><i class="fas fa-right-left fa-fw"></i> Peminjaman &amp; Pengembalian</button>
                 <button onclick="switchPromoModule('laporan')" id="pnav-laporan" class="promo-nav-item"><i class="fas fa-file-pdf fa-fw"></i> Laporan Arsip</button>
                 <button onclick="switchPromoModule('metadata')" id="pnav-metadata" class="promo-nav-item"><i class="fas fa-microchip fa-fw"></i> Meta Data</button>

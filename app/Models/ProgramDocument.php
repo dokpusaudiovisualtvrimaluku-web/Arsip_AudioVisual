@@ -52,6 +52,11 @@ class ProgramDocument extends Model
 
     public function toFrontendArray(): array
     {
+        $filePath = $this->file_path;
+        if ($filePath && str_starts_with($filePath, '/storage/')) {
+            $filePath = rtrim((string) request()->getBaseUrl(), '/') . $filePath;
+        }
+
         return [
             'id' => $this->id,
             'broadcast_program_id' => $this->broadcast_program_id,
@@ -60,9 +65,9 @@ class ProgramDocument extends Model
             'title' => $this->title,
             'doc_type' => $this->doc_type,
             'category' => $this->category,
-            'file_path' => $this->file_path,
+            'file_path' => $filePath,
             'external_url' => $this->external_url,
-            'url' => $this->file_path ?: $this->external_url,
+            'url' => $filePath ?: $this->external_url,
             'file_name' => $this->file_name,
             'file_size' => $this->file_size,
             'mime_type' => $this->mime_type,

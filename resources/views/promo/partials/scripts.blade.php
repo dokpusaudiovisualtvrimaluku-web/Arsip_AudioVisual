@@ -36,6 +36,7 @@
         upload: ['Upload Arsip Baru', 'Unggah video promo, audio, foto, desain grafis/poster, dan dokumen kampanye'],
         sirkulasi: ['Peminjaman & Pengembalian', 'Sirkulasi peminjaman materi promosi antar unit kerja'],
         laporan: ['Laporan Arsip Promo', 'Rekap inventaris, cetak PDF resmi, dan backup database JSON'],
+        bukti_tayang: ['Bukti Tayang Bidang Promo', 'Verifikasi penayangan materi promosi per folder paket dan kampanye'],
         metadata: ['Meta Data & Google Drive Promo', 'Indeks metadata teknis materi promosi dan akses cepat Google Drive TVRI Maluku'],
         pengguna: ['Manajemen Pengguna Promo', 'Pengaturan akun dan 9 jabatan Bidang Promo TVRI Maluku'],
     };
@@ -165,6 +166,15 @@
         });
     }
 
+    function cleanPromoFolderName(name) {
+        return String(name || '').replace(/\s*\b20\d{2}\b\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    }
+    function realtimePromoFolderPath(path) {
+        const yr = String(new Date().getFullYear());
+        const raw = String(path || `/promo/${yr}`);
+        return raw.replace(/\/20\d{2}(?=\/|$)/g, `/${yr}`);
+    }
+
     function populatePromoSelects() {
         const cats = PROMO_STATE.categories || [];
         const folders = PROMO_STATE.folders || [];
@@ -177,7 +187,7 @@
         const pmCat = document.getElementById('pm-category-id');
         if (pmCat) pmCat.innerHTML = `<option value="">Promo Program (Umum)</option>` + cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
         const upFol = document.getElementById('pup-folder');
-        if (upFol) upFol.innerHTML = `<option value="">-- Root Promo --</option>` + folders.map(f => `<option value="${f.id}">${esc(f.name)} (${esc(f.path)})</option>`).join('');
+        if (upFol) upFol.innerHTML = `<option value="">-- Root Promo --</option>` + folders.map(f => `<option value="${f.id}">${esc(cleanPromoFolderName(f.name))}</option>`).join('');
         const loanSel = document.getElementById('ploan-archive');
         if (loanSel) loanSel.innerHTML = archives.map(a => `<option value="${a.id}">[${esc(a.archive_number)}] ${esc(a.title)}</option>`).join('');
     }
@@ -192,6 +202,7 @@
         renderPromoSearch();
         renderPromoLoans();
         renderPromoReport();
+        renderPromoBuktiTayang();
         renderPromoMetadata();
         renderPromoUsers();
     }
@@ -279,6 +290,18 @@
         }
     }
 
+    let PROMO_COL_ACTIVE_FOLDER = 'all';
+
+    function selectPromoColFolder(name) { PROMO_COL_ACTIVE_FOLDER = (PROMO_COL_ACTIVE_FOLDER === name) ? 'all' : (name || 'all'); renderPromoCollection(); }
+    function openUploadFromPromoCollection() {
+        switchPromoModule('upload');
+        if (PROMO_COL_ACTIVE_FOLDER && PROMO_COL_ACTIVE_FOLDER !== 'all') {
+            const cat = (PROMO_STATE.categories || []).find(c => String(c.name || '').toLowerCase() === PROMO_COL_ACTIVE_FOLDER.toLowerCase());
+            if (cat && document.getElementById('pup-cat')) document.getElementById('pup-cat').value = cat.id;
+        }
+        document.getElementById('pup-title')?.focus();
+    }
+
     function renderPromoCollection() {
         const cfg = PROMO_COLLECTIONS[PROMO_ACTIVE_MOD];
         if (!cfg) return;
@@ -287,8 +310,58 @@
         const q = (document.getElementById('prm-collection-search')?.value || '').trim().toLowerCase();
         let list = (PROMO_STATE.archives || []).filter(cfg.filter);
         if (q) list = list.filter(a => (a.title + ' ' + a.archive_number + ' ' + a.campaign_name + ' ' + (a.keywords || '')).toLowerCase().includes(q));
+
+        const fbar = document.getElementById('prm-collection-folder-bar');
+        if (fbar) {
+            const counts = {};
+            (PROMO_STATE.categories || []).forEach(c => { const n = String(c.name || '').trim(); if (n && !/^(paket\s+)?umum(\s+promo)?$/i.test(n)) counts[n] = 0; });
+            list.forEach(a => { const p = (a.category_name || '').trim(); if (p && !/^(paket\s+)?umum(\s+promo)?$/i.test(p)) counts[p] = (counts[p] || 0) + 1; });
+            if (Object.keys(counts).length > 0) {
+                if (PROMO_COL_ACTIVE_FOLDER !== 'all' && !(PROMO_COL_ACTIVE_FOLDER in counts)) PROMO_COL_ACTIVE_FOLDER = 'all';
+                const chips = Object.entries(counts)
+                    .sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true, sensitivity: 'base' }))
+                    .map(([name, count]) => {
+                        const active = PROMO_COL_ACTIVE_FOLDER === name;
+                        return `<button type="button" data-paket="${esc(name)}" onclick="selectPromoColFolder(this.dataset.paket)" class="btn btn-sm py-0 px-2 fw-semibold ${active ? 'btn-tvri-red' : 'btn-white bg-white border text-navy'}" style="font-size:11.5px;"><i class="fas fa-folder${active ? '-open' : ''} me-1 text-warning"></i>${esc(formatPromoPaketFolder(name))} <span class="badge ${active ? 'bg-light text-danger' : 'bg-navy-subtle text-navy'} ms-1">${count}</span></button>`;
+                    }).join('');
+                fbar.innerHTML = `
+                    <span class="text-muted fw-semibold" style="font-size:11px;"><i class="fas fa-folder-tree me-1 text-navy"></i>Folder Paket:</span>
+                    ${chips}
+                `;
+                fbar.classList.remove('d-none');
+            } else {
+                fbar.innerHTML = '';
+                fbar.classList.add('d-none');
+            }
+        }
+        if (PROMO_COL_ACTIVE_FOLDER !== 'all') {
+            list = list.filter(a => (a.category_name || 'Umum Promo').trim() === PROMO_COL_ACTIVE_FOLDER);
+        }
+        list = [...list].sort((x, y) => String(x.title || '').localeCompare(String(y.title || ''), 'id', { numeric: true, sensitivity: 'base' }));
+
+        const emptyBtn = (PROMO_COL_ACTIVE_FOLDER !== 'all' && hasPromoPerm('upload_archive'))
+            ? `<div class="mt-2"><button type="button" onclick="openUploadFromPromoCollection()" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-cloud-arrow-up me-1"></i> Upload ke ${esc(formatPromoPaketFolder(PROMO_COL_ACTIVE_FOLDER))}</button></div>`
+            : '';
         document.getElementById('prm-collection-grid').innerHTML = list.length ? list.map(a => buildPromoCard(a)).join('')
-            : `<div class="col-12 text-center py-5 text-muted small">Belum ada materi promosi pada koleksi ini.</div>`;
+            : `<div class="col-12 text-center py-5 text-muted small"><i class="fas fa-folder-open fs-2 mb-2 d-block text-warning"></i>Belum ada materi promosi pada ${PROMO_COL_ACTIVE_FOLDER !== 'all' ? esc(formatPromoPaketFolder(PROMO_COL_ACTIVE_FOLDER)) : 'koleksi ini'}.${emptyBtn}</div>`;
+    }
+
+    const PROMO_FALLBACK_THUMB = 'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?q=80&w=600&auto=format&fit=crop';
+
+    function isPromoImageArchive(a) {
+        if (!a) return false;
+        if (a.is_image_media) return true;
+        if (/^image\//i.test(a.mime_type || '')) return true;
+        const fmt = String(a.file_format || '').toUpperCase();
+        if (['JPG', 'JPEG', 'PNG', 'GIF', 'WEBP', 'BMP', 'SVG'].includes(fmt)) return true;
+        return /\.(jpe?g|png|gif|webp|bmp|svg)(\?.*)?$/i.test(a.media_url || a.original_filename || '');
+    }
+
+    function getPromoThumbUrl(a) {
+        if (!a) return '';
+        if (a.thumbnail_url) return a.thumbnail_url;
+        if (isPromoImageArchive(a) && a.media_url) return a.media_url;
+        return '';
     }
 
     function buildPromoCard(a) {
@@ -297,13 +370,13 @@
             : a.media_type === 'desain' ? 'fa-palette text-danger'
             : a.media_type === 'foto' ? 'fa-image text-success'
             : 'fa-file-pdf text-warning';
-        const thumb = a.thumbnail_url || 'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?q=80&w=600&auto=format&fit=crop';
+        const thumb = getPromoThumbUrl(a) || PROMO_FALLBACK_THUMB;
         const badgeCls = a.status === 'tayang_aktif' ? 'text-bg-danger' : a.status === 'dipinjam' ? 'text-bg-warning' : 'text-bg-success';
         return `
             <div class="col-sm-6 col-xl-4">
                 <div class="card border shadow-sm h-100 overflow-hidden" style="cursor:pointer;" onclick="openPromoDetail(${a.id})">
                     <div class="position-relative">
-                        <img src="${esc(thumb)}" class="w-100 promo-thumb" alt="${esc(a.title)}">
+                        <img src="${esc(thumb)}" onerror="this.onerror=null;this.src='${PROMO_FALLBACK_THUMB}';" class="w-100 promo-thumb" alt="${esc(a.title)}">
                         <span class="badge bg-dark bg-opacity-75 position-absolute top-0 start-0 m-2 font-monospace">${esc(a.archive_number)}</span>
                         <span class="badge ${badgeCls} position-absolute top-0 end-0 m-2">${esc(a.status_label)}</span>
                         <span class="badge bg-navy position-absolute bottom-0 end-0 m-2">${esc(a.file_format)} • ${esc(a.media_duration || '-')}</span>
@@ -316,9 +389,12 @@
                         <h6 class="fw-bold text-navy mb-1" style="font-size:13.5px;">${esc(a.title)}</h6>
                         <div class="text-danger fw-semibold mb-1" style="font-size:11px;"><i class="fas fa-bullhorn me-1"></i>${esc(a.campaign_name)}</div>
                         <p class="text-muted small mb-2" style="font-size:11.5px;">${esc((a.description || '').slice(0, 95))}...</p>
-                        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center" style="font-size:11px;">
-                            <span class="text-secondary">${esc(a.creative_team)}</span>
-                            <span class="fw-bold text-danger">Pratinjau &amp; Detail <i class="fas fa-angle-right"></i></span>
+                        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center gap-1" style="font-size:11px;">
+                            <span class="text-secondary text-truncate">${esc(a.creative_team)}</span>
+                            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                ${hasPromoPerm('upload_archive') ? `<button type="button" onclick="event.stopPropagation(); openPromoMetadataModal(${a.id})" class="badge text-bg-light border text-navy" title="Edit Arsip Promo"><i class="fas fa-pen"></i></button>` : ''}
+                                <span class="fw-bold text-danger">Pratinjau &amp; Detail <i class="fas fa-angle-right"></i></span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -338,14 +414,40 @@
         document.getElementById('pdet-keywords').innerHTML = kws.length ? kws.map(k => `<span class="badge text-bg-secondary">#${esc(k)}</span>`).join('') : '-';
 
         const player = document.getElementById('pdet-player');
-        if (a.media_type === 'video' && a.media_url) {
-            player.innerHTML = `<video controls playsinline class="w-100" style="max-height:360px;" poster="${esc(a.thumbnail_url || '')}"><source src="${esc(a.media_url)}" type="${esc(a.mime_type || 'video/mp4')}"></video>`;
-        } else if (a.media_type === 'audio' && a.media_url) {
-            player.innerHTML = `<div class="p-4 text-center w-100"><i class="fas fa-waveform-lines fa-3x text-danger mb-3"></i><div class="fw-bold mb-1">${esc(a.original_filename || a.title)}</div><div class="small text-white-50 mb-3">HTML5 Audio Player • Spot ${esc(a.media_duration || '-')}</div><audio controls class="w-100"><source src="${esc(a.media_url)}" type="${esc(a.mime_type || 'audio/mpeg')}"></audio></div>`;
-        } else if ((a.media_type === 'foto' || a.media_type === 'desain') && (a.media_url || a.thumbnail_url)) {
-            player.innerHTML = `<img src="${esc(a.media_url || a.thumbnail_url)}" class="img-fluid w-100" style="max-height:360px; object-fit:contain;">`;
+        const extLink = a.external_media_url || a.google_drive_url || '';
+        const primaryUrl = a.media_url || extLink;
+        const thumbUrl = getPromoThumbUrl(a);
+        const isImage = isPromoImageArchive(a);
+        const isDriveUrl = /drive\.google\.com/i.test(primaryUrl);
+        const driveFileMatch = primaryUrl.match(/drive\.google\.com\/file\/d\/([^\/?#]+)/i);
+        const ytMatch = primaryUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{6,})/i);
+
+        if (a.is_private_file && isImage && a.media_url) {
+            player.innerHTML = `<img src="${esc(a.media_url)}" class="img-fluid w-100" style="max-height:360px; object-fit:contain;" alt="${esc(a.title)}">`;
+        } else if (ytMatch) {
+            player.innerHTML = `<iframe src="https://www.youtube.com/embed/${esc(ytMatch[1])}" class="w-100 border-0" style="height:340px;" allowfullscreen></iframe>`;
+        } else if (driveFileMatch) {
+            player.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(driveFileMatch[1])}/preview" class="w-100 border-0" style="height:340px;" allow="autoplay"></iframe>`;
+        } else if (isDriveUrl && thumbUrl) {
+            player.innerHTML = `
+                <div class="w-100 text-center">
+                    <img src="${esc(thumbUrl)}" class="img-fluid w-100" style="max-height:310px; object-fit:contain;" alt="${esc(a.title)}">
+                    <div class="p-2 bg-black bg-opacity-75 d-flex justify-content-center"><a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka Tautan Google Drive</a></div>
+                </div>`;
+        } else if (a.media_type === 'video' && primaryUrl && !isImage && !isDriveUrl) {
+            player.innerHTML = `<video controls playsinline class="w-100" style="max-height:360px;" poster="${esc(thumbUrl)}"><source src="${esc(primaryUrl)}" type="${esc(a.mime_type || 'video/mp4')}"></video>`;
+        } else if (a.media_type === 'audio' && primaryUrl && !isDriveUrl) {
+            player.innerHTML = `<div class="p-4 text-center w-100"><i class="fas fa-waveform-lines fa-3x text-danger mb-3"></i><div class="fw-bold mb-1">${esc(a.original_filename || a.title)}</div><div class="small text-white-50 mb-3">HTML5 Audio Player • Spot ${esc(a.media_duration || '-')}</div><audio controls class="w-100"><source src="${esc(primaryUrl)}" type="${esc(a.mime_type || 'audio/mpeg')}"></audio></div>`;
+        } else if ((a.media_type === 'foto' || a.media_type === 'desain' || isImage) && (primaryUrl || thumbUrl)) {
+            player.innerHTML = `<img src="${esc(isImage ? (a.media_url || thumbUrl) : (thumbUrl || primaryUrl))}" class="img-fluid w-100" style="max-height:360px; object-fit:contain;" alt="${esc(a.title)}">`;
+        } else if (thumbUrl) {
+            player.innerHTML = `
+                <div class="w-100 text-center">
+                    <img src="${esc(thumbUrl)}" class="img-fluid w-100" style="max-height:310px; object-fit:contain;" alt="${esc(a.title)}">
+                    ${primaryUrl ? `<div class="p-2 bg-black bg-opacity-75"><a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka / Unduh Media</a></div>` : ''}
+                </div>`;
         } else {
-            player.innerHTML = `<div class="p-4 text-center"><i class="fas fa-file-lines fa-3x text-warning mb-2"></i><div class="fw-bold">${esc(a.original_filename || a.title)}</div><div class="small text-white-50 mb-3">${esc(a.file_format)} • ${fmtBytes(a.file_size)}</div>${a.media_url ? `<a href="${esc(a.media_url)}" target="_blank" class="btn btn-sm btn-tvri-red">Buka / Unduh Dokumen</a>` : ''}</div>`;
+            player.innerHTML = `<div class="p-4 text-center"><i class="fas fa-file-lines fa-3x text-warning mb-2"></i><div class="fw-bold">${esc(a.original_filename || a.title)}</div><div class="small text-white-50 mb-3">${esc(a.file_format)} • ${fmtBytes(a.file_size)}</div>${primaryUrl ? `<a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red">Buka / Unduh Dokumen</a>` : ''}</div>`;
         }
 
         const rows = [
@@ -394,21 +496,127 @@
         `).join('');
     }
 
+    let PROMO_ACTIVE_PAKET_FOLDER = null;
+    let PROMO_BUKTI_ACTIVE_FOLDER = 'all';
+
+    function formatPromoPaketFolder(name) {
+        const clean = String(name || 'Umum Promo').trim();
+        return /^paket\s+/i.test(clean) ? clean : `Paket ${clean}`;
+    }
+
     function renderPromoFolders() {
+        const allArchives = PROMO_STATE.archives || [];
+        const cats = [...(PROMO_STATE.categories || [])].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id', { numeric: true, sensitivity: 'base' }));
         const folders = PROMO_STATE.folders || [];
-        let html = `<button onclick="selectPromoFolder(null)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${PROMO_ACTIVE_FOLDER === null ? 'active bg-navy border-navy' : ''}"><span><i class="fas fa-folder-open me-2 text-warning"></i>Semua Folder Promo</span><span class="badge text-bg-light text-dark">${(PROMO_STATE.archives || []).length}</span></button>`;
-        html += folders.map(f => `<button onclick="selectPromoFolder(${f.id})" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${PROMO_ACTIVE_FOLDER === f.id ? 'active bg-navy border-navy' : ''}"><span class="text-truncate"><i class="fas fa-folder text-warning me-2"></i>${esc(f.name)}</span><span class="badge text-bg-light text-dark">${f.archives_count}</span></button>`).join('');
+        const isAll = PROMO_ACTIVE_FOLDER === null && PROMO_ACTIVE_PAKET_FOLDER === null;
+        let html = `<button onclick="selectPromoFolder(null)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${isAll ? 'active bg-navy border-navy' : ''}"><span><i class="fas fa-folder-open me-2 text-warning"></i>Semua Folder Paket Promo</span><span class="badge text-bg-light text-dark">${allArchives.length}</span></button>`;
+        if (cats.length) {
+            html += `<div class="list-group-item bg-light text-uppercase fw-bold text-muted py-1" style="font-size:10px;">Folder Berdasarkan Nama Paket</div>`;
+            html += cats.map(c => {
+                const cnt = allArchives.filter(a => String(a.promo_category_id) === String(c.id) || (a.category_name || '').toLowerCase() === (c.name || '').toLowerCase()).length;
+                const active = PROMO_ACTIVE_PAKET_FOLDER === c.name;
+                return `<button type="button" data-paket="${esc(c.name)}" onclick="selectPromoPaketFolder(this.dataset.paket)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${active ? 'active bg-navy border-navy' : ''}"><span class="text-truncate"><i class="fas fa-folder${active ? '-open' : ''} text-warning me-2"></i>${esc(formatPromoPaketFolder(c.name))}</span><span class="badge text-bg-light text-dark">${cnt}</span></button>`;
+            }).join('');
+        }
+        const catNames = new Set(cats.flatMap(c => [String(c.name || '').toLowerCase(), formatPromoPaketFolder(c.name).toLowerCase()]));
+        const extra = folders.filter(f => !catNames.has(String(f.name || '').toLowerCase()));
+        if (extra.length) {
+            html += `<div class="list-group-item bg-light text-uppercase fw-bold text-muted py-1" style="font-size:10px;">Folder Penyimpanan Lainnya</div>`;
+            html += extra.map(f => `<button onclick="selectPromoFolder(${f.id})" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${PROMO_ACTIVE_FOLDER === f.id ? 'active bg-navy border-navy' : ''}"><span class="text-truncate"><i class="fas fa-folder text-warning me-2"></i>${esc(cleanPromoFolderName(f.name))}</span><span class="badge text-bg-light text-dark">${f.archives_count}</span></button>`).join('');
+        }
         document.getElementById('prm-folder-tree').innerHTML = html;
 
-        const active = folders.find(f => f.id === PROMO_ACTIVE_FOLDER);
-        document.getElementById('prm-folder-title').innerHTML = `<i class="fas fa-folder-open text-warning me-2"></i>${esc(active ? active.name : 'Semua Folder Arsip Promo')}`;
-        document.getElementById('prm-folder-path').textContent = active ? active.path : '/promo/2026';
+        let list = allArchives;
+        let titleText = 'Semua Folder Paket Promo';
+        let pathText = `/promo/${new Date().getFullYear()}`;
+        if (PROMO_ACTIVE_PAKET_FOLDER !== null) {
+            const mc = cats.find(c => c.name === PROMO_ACTIVE_PAKET_FOLDER);
+            titleText = formatPromoPaketFolder(PROMO_ACTIVE_PAKET_FOLDER);
+            pathText = `/promo/${new Date().getFullYear()}/${PROMO_ACTIVE_PAKET_FOLDER.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+            list = allArchives.filter(a => (mc && String(a.promo_category_id) === String(mc.id)) || String(a.category_name || '').toLowerCase() === PROMO_ACTIVE_PAKET_FOLDER.toLowerCase());
+        } else if (PROMO_ACTIVE_FOLDER !== null) {
+            const active = folders.find(f => f.id === PROMO_ACTIVE_FOLDER);
+            titleText = active ? cleanPromoFolderName(active.name) : 'Folder Arsip Promo';
+            pathText = active ? realtimePromoFolderPath(active.path) : `/promo/${new Date().getFullYear()}`;
+            list = allArchives.filter(a => a.promo_folder_id === PROMO_ACTIVE_FOLDER);
+        }
+        list = [...list].sort((x, y) => String(x.title || '').localeCompare(String(y.title || ''), 'id', { numeric: true, sensitivity: 'base' }));
 
-        const list = PROMO_ACTIVE_FOLDER === null ? (PROMO_STATE.archives || []) : (PROMO_STATE.archives || []).filter(a => a.promo_folder_id === PROMO_ACTIVE_FOLDER);
+        document.getElementById('prm-folder-title').innerHTML = `<i class="fas fa-folder-open text-warning me-2"></i>${esc(titleText)}`;
+        document.getElementById('prm-folder-path').textContent = pathText;
         document.getElementById('prm-folder-count').textContent = `${list.length} berkas`;
         document.getElementById('prm-folder-grid').innerHTML = list.length ? list.map(a => buildPromoCard(a)).join('') : `<div class="col-12 text-center py-4 text-muted small">Folder ini masih kosong.</div>`;
     }
-    function selectPromoFolder(id) { PROMO_ACTIVE_FOLDER = id; renderPromoFolders(); }
+    function selectPromoFolder(id) { PROMO_ACTIVE_PAKET_FOLDER = null; PROMO_ACTIVE_FOLDER = id; renderPromoFolders(); }
+    function selectPromoPaketFolder(name) { PROMO_ACTIVE_FOLDER = null; PROMO_ACTIVE_PAKET_FOLDER = name; renderPromoFolders(); }
+    function selectPromoBuktiFolder(name) { PROMO_BUKTI_ACTIVE_FOLDER = (PROMO_BUKTI_ACTIVE_FOLDER === name) ? 'all' : (name || 'all'); renderPromoBuktiTayang(); }
+    function openUploadFromPromoBukti() {
+        switchPromoModule('upload');
+        if (PROMO_BUKTI_ACTIVE_FOLDER && PROMO_BUKTI_ACTIVE_FOLDER !== 'all') {
+            const cat = (PROMO_STATE.categories || []).find(c => String(c.name || '').toLowerCase() === PROMO_BUKTI_ACTIVE_FOLDER.toLowerCase());
+            if (cat && document.getElementById('pup-cat')) document.getElementById('pup-cat').value = cat.id;
+        }
+        document.getElementById('pup-title')?.focus();
+    }
+
+    function renderPromoBuktiTayang() {
+        const tbody = document.getElementById('promo-bukti-tbody');
+        if (!tbody) return;
+        const q = (document.getElementById('promo-bukti-search')?.value || '').trim().toLowerCase();
+        let list = PROMO_STATE.archives || [];
+        if (q) {
+            list = list.filter(a => ((a.archive_number || '') + ' ' + (a.title || '') + ' ' + (a.campaign_name || '') + ' ' + (a.category_name || '') + ' ' + (a.distribution_channel || '')).toLowerCase().includes(q));
+        }
+
+        const fbar = document.getElementById('promo-bukti-folder-bar');
+        if (fbar) {
+            const counts = {};
+            (PROMO_STATE.categories || []).forEach(c => { const n = String(c.name || '').trim(); if (n && !/^(paket\s+)?umum(\s+promo)?$/i.test(n)) counts[n] = 0; });
+            list.forEach(a => {
+                const p = (a.category_name || a.campaign_name || '').trim();
+                if (p && !/^(paket\s+)?umum(\s+promo)?$/i.test(p)) counts[p] = (counts[p] || 0) + 1;
+            });
+            if (Object.keys(counts).length > 0) {
+                if (PROMO_BUKTI_ACTIVE_FOLDER !== 'all' && !(PROMO_BUKTI_ACTIVE_FOLDER in counts)) PROMO_BUKTI_ACTIVE_FOLDER = 'all';
+                const chips = Object.entries(counts)
+                    .sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true, sensitivity: 'base' }))
+                    .map(([name, count]) => {
+                        const active = PROMO_BUKTI_ACTIVE_FOLDER === name;
+                        return `<button type="button" data-paket="${esc(name)}" onclick="selectPromoBuktiFolder(this.dataset.paket)" class="btn btn-sm py-0 px-2 fw-semibold ${active ? 'btn-tvri-red' : 'btn-white bg-white border text-navy'}" style="font-size:11.5px;"><i class="fas fa-folder${active ? '-open' : ''} me-1 text-warning"></i>${esc(formatPromoPaketFolder(name))} <span class="badge ${active ? 'bg-light text-danger' : 'bg-navy-subtle text-navy'} ms-1">${count}</span></button>`;
+                    }).join('');
+                fbar.innerHTML = `
+                    <span class="text-muted fw-semibold" style="font-size:11px;"><i class="fas fa-folder-tree me-1 text-navy"></i>Folder Paket:</span>
+                    ${chips}
+                `;
+                fbar.classList.remove('d-none');
+            } else {
+                fbar.innerHTML = '';
+                fbar.classList.add('d-none');
+            }
+        }
+        if (PROMO_BUKTI_ACTIVE_FOLDER !== 'all') {
+            list = list.filter(a => (a.category_name || a.campaign_name || 'Umum Promo').trim() === PROMO_BUKTI_ACTIVE_FOLDER);
+        }
+        list = [...list].sort((x, y) => String(x.title || '').localeCompare(String(y.title || ''), 'id', { numeric: true, sensitivity: 'base' }));
+
+        const canEdit = hasPromoPerm('upload_archive');
+        tbody.innerHTML = list.length ? list.map(a => `
+            <tr>
+                <td class="font-monospace fw-bold text-danger">${esc(a.archive_number)}</td>
+                <td><div class="fw-bold text-navy">${esc(a.title)}</div><small class="text-muted">${esc(a.category_name)} • ${esc(a.section_label)}</small></td>
+                <td style="font-size:11px;"><div class="fw-semibold">${esc(a.campaign_name)}</div><small class="text-muted">${esc(a.distribution_channel)}</small></td>
+                <td class="font-monospace" style="font-size:11px;">${esc(a.broadcast_start_date || '-')} s/d ${esc(a.broadcast_end_date || '-')}</td>
+                <td style="font-size:11px;"><div>${esc(a.creative_team)}</div><small class="text-muted">${esc(a.producer_name)}</small></td>
+                <td class="font-monospace" style="font-size:11px;">${esc(a.media_duration || '-')} • ${esc(a.file_format)}</td>
+                <td><span class="badge ${a.status === 'tayang_aktif' ? 'text-bg-danger' : a.status === 'dipinjam' ? 'text-bg-warning' : 'text-bg-success'}">${esc(a.status_label)}</span></td>
+                <td class="text-end text-nowrap">
+                    ${a.google_drive_url ? `<a href="${esc(a.google_drive_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-warning text-dark me-1" title="Google Drive"><i class="fab fa-google-drive"></i></a>` : ''}
+                    ${canEdit ? `<button type="button" onclick="openPromoMetadataModal(${a.id})" class="btn btn-sm btn-outline-primary me-1" title="Edit"><i class="fas fa-pen"></i></button>` : ''}
+                    <button onclick="openPromoDetail(${a.id})" class="btn btn-sm btn-tvri-navy"><i class="fas fa-play me-1"></i> Bukti / Detail</button>
+                </td>
+            </tr>
+        `).join('') : `<tr><td colspan="8" class="text-center py-4 text-muted">Belum ada data bukti tayang promo sesuai filter.</td></tr>`;
+    }
 
     function renderPromoSearch() {
         const q = (document.getElementById('psearch-q')?.value || '').trim().toLowerCase();
@@ -433,7 +641,10 @@
                 <td class="font-monospace" style="font-size:11px;">${esc(a.broadcast_start_date || '-')} s/d ${esc(a.broadcast_end_date || '-')}</td>
                 <td style="font-size:11px;"><div>${esc(a.creative_team)}</div><small class="text-muted">${esc(a.producer_name)}</small></td>
                 <td><span class="badge ${a.status === 'tayang_aktif' ? 'text-bg-danger' : a.status === 'dipinjam' ? 'text-bg-warning' : 'text-bg-success'}">${esc(a.status_label)}</span></td>
-                <td class="text-end"><button onclick="openPromoDetail(${a.id})" class="btn btn-sm btn-tvri-navy"><i class="fas fa-play me-1"></i> Detail</button></td>
+                <td class="text-end text-nowrap">
+                    ${hasPromoPerm('upload_archive') ? `<button type="button" onclick="openPromoMetadataModal(${a.id})" class="btn btn-sm btn-outline-primary me-1" title="Edit Arsip Promo"><i class="fas fa-pen"></i></button>` : ''}
+                    <button onclick="openPromoDetail(${a.id})" class="btn btn-sm btn-tvri-navy"><i class="fas fa-play me-1"></i> Detail</button>
+                </td>
             </tr>
         `).join('') : `<tr><td colspan="7" class="text-center py-4 text-muted">Tidak ditemukan materi promosi yang cocok.</td></tr>`;
     }
@@ -477,6 +688,7 @@
                 <td class="font-monospace">${esc(a.broadcast_start_date || '-')} - ${esc(a.broadcast_end_date || '-')}</td>
                 <td>${esc(a.status_label)}</td>
                 <td class="text-center text-nowrap">
+                    ${hasPromoPerm('upload_archive') ? `<button type="button" onclick="openPromoMetadataModal(${a.id})" class="btn btn-sm btn-outline-primary me-1" title="Edit Arsip"><i class="fas fa-pen"></i></button>` : ''}
                     ${canDel ? `<button type="button" onclick="deletePromoArchive(${a.id})" class="btn btn-sm btn-danger" title="Hapus Arsip"><i class="fas fa-trash me-1"></i>Delete</button>` : `<span class="text-muted small">-</span>`}
                 </td>
             </tr>

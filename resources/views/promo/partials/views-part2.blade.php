@@ -321,6 +321,42 @@
     </div>
 </section>
 
+{{-- ================= 14A. BUKTI TAYANG BIDANG PROMO ================= --}}
+<section id="promo-mod-bukti_tayang" class="promo-module d-none">
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h6 class="mb-0 fw-bold text-navy"><i class="fas fa-circle-check text-success me-2"></i>Bukti Tayang Bidang Promo TVRI Maluku</h6>
+                <small class="text-muted">Dokumentasi verifikasi penayangan materi promo, trailer, ILM, dan kampanye per folder paket.</small>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <input type="text" id="promo-bukti-search" oninput="renderPromoBuktiTayang()" class="form-control form-control-sm" style="width:210px;" placeholder="Cari nomor / judul / kampanye...">
+                <button onclick="openUploadFromPromoBukti()" data-promo-perm="upload_archive" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-plus me-1"></i> Tambah Bukti Tayang</button>
+            </div>
+        </div>
+        <div id="promo-bukti-folder-bar" class="d-none px-3 py-2 bg-light border-bottom d-flex flex-wrap align-items-center gap-2 small"></div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>No. Arsip</th>
+                            <th>Judul Materi &amp; Paket</th>
+                            <th>Kampanye &amp; Kanal</th>
+                            <th>Periode Tayang</th>
+                            <th>Tim Kreatif / Produser</th>
+                            <th>Durasi / Format</th>
+                            <th>Status</th>
+                            <th class="text-end">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="promo-bukti-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
 {{-- ================= 14B. META DATA & LINK GOOGLE DRIVE PROMO ================= --}}
 <section id="promo-mod-metadata" class="promo-module d-none">
     <div class="row g-3 mb-4">

@@ -170,6 +170,8 @@
 
                 <div class="kmb-nav-group">Klasifikasi &amp; Eksplorasi</div>
                 <button onclick="switchKmbModule('pencarian')" id="knav-pencarian" class="kmb-nav-item"><i class="fas fa-magnifying-glass fa-fw"></i> Pencarian Arsip</button>
+                <button onclick="switchKmbModule('kategori')" id="knav-kategori" class="kmb-nav-item"><i class="fas fa-box-archive fa-fw"></i> Tambah Paket</button>
+                <button onclick="switchKmbModule('folder')" id="knav-folder" class="kmb-nav-item"><i class="fas fa-folder-tree fa-fw"></i> Folder Paket</button>
                 <button onclick="switchKmbModule('upload')" id="knav-upload" class="kmb-nav-item"><i class="fas fa-cloud-arrow-up fa-fw"></i> Upload Arsip Baru</button>
 
                 <div class="kmb-nav-group">Sirkulasi, Laporan &amp; Admin</div>

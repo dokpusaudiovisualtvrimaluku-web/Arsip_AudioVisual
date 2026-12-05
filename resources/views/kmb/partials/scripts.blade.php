@@ -173,6 +173,15 @@
         });
     }
 
+    function cleanKmbFolderName(name) {
+        return String(name || '').replace(/\s*\b20\d{2}\b\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    }
+    function realtimeKmbFolderPath(path) {
+        const yr = String(new Date().getFullYear());
+        const raw = String(path || `/kmb/${yr}`);
+        return raw.replace(/\/20\d{2}(?=\/|$)/g, `/${yr}`);
+    }
+
     function populateKmbSelects() {
         const cats = KMB_STATE.categories || [];
         const folders = KMB_STATE.folders || [];
@@ -185,7 +194,7 @@
         if (upCat) upCat.innerHTML = catOpts;
 
         const upFol = document.getElementById('kup-folder');
-        if (upFol) upFol.innerHTML = `<option value="">-- Root KMB --</option>` + folders.map(f => `<option value="${f.id}">${esc(f.name)} (${esc(f.path)})</option>`).join('');
+        if (upFol) upFol.innerHTML = `<option value="">-- Root KMB --</option>` + folders.map(f => `<option value="${f.id}">${esc(cleanKmbFolderName(f.name))}</option>`).join('');
 
         const loanSel = document.getElementById('kloan-archive');
         if (loanSel) loanSel.innerHTML = archives.map(a => `<option value="${a.id}">[${esc(a.archive_number)}] ${esc(a.title)}</option>`).join('');
@@ -281,6 +290,18 @@
         }
     }
 
+    let KMB_COL_ACTIVE_FOLDER = 'all';
+
+    function selectKmbColFolder(name) { KMB_COL_ACTIVE_FOLDER = (KMB_COL_ACTIVE_FOLDER === name) ? 'all' : (name || 'all'); renderKmbCollection(); }
+    function openUploadFromKmbCollection() {
+        switchKmbModule('upload');
+        if (KMB_COL_ACTIVE_FOLDER && KMB_COL_ACTIVE_FOLDER !== 'all') {
+            const cat = (KMB_STATE.categories || []).find(c => String(c.name || '').toLowerCase() === KMB_COL_ACTIVE_FOLDER.toLowerCase());
+            if (cat && document.getElementById('kup-cat')) document.getElementById('kup-cat').value = cat.id;
+        }
+        document.getElementById('kup-title')?.focus();
+    }
+
     function renderKmbCollection() {
         const cfg = KMB_COLLECTIONS[KMB_ACTIVE_MOD];
         if (!cfg) return;
@@ -289,19 +310,163 @@
         const q = (document.getElementById('kmb-collection-search')?.value || '').trim().toLowerCase();
         let list = (KMB_STATE.archives || []).filter(cfg.filter);
         if (q) list = list.filter(a => a.title.toLowerCase().includes(q) || a.archive_number.toLowerCase().includes(q) || (a.production_team || '').toLowerCase().includes(q) || (a.keywords || '').toLowerCase().includes(q));
+
+        const fbar = document.getElementById('kmb-collection-folder-bar');
+        if (fbar) {
+            const counts = {};
+            (KMB_STATE.categories || []).forEach(c => { const n = String(c.name || '').trim(); if (n && !/^(paket\s+)?umum(\s+kmb)?$/i.test(n)) counts[n] = 0; });
+            list.forEach(a => { const p = (a.category_name || '').trim(); if (p && !/^(paket\s+)?umum(\s+kmb)?$/i.test(p)) counts[p] = (counts[p] || 0) + 1; });
+            if (Object.keys(counts).length > 0) {
+                if (KMB_COL_ACTIVE_FOLDER !== 'all' && !(KMB_COL_ACTIVE_FOLDER in counts)) KMB_COL_ACTIVE_FOLDER = 'all';
+                const chips = Object.entries(counts)
+                    .sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true, sensitivity: 'base' }))
+                    .map(([name, count]) => {
+                        const active = KMB_COL_ACTIVE_FOLDER === name;
+                        return `<button type="button" data-paket="${esc(name)}" onclick="selectKmbColFolder(this.dataset.paket)" class="btn btn-sm py-0 px-2 fw-semibold ${active ? 'btn-tvri-red' : 'btn-white bg-white border text-navy'}" style="font-size:11.5px;"><i class="fas fa-folder${active ? '-open' : ''} me-1 text-warning"></i>${esc(formatKmbPaketFolder(name))} <span class="badge ${active ? 'bg-light text-danger' : 'bg-navy-subtle text-navy'} ms-1">${count}</span></button>`;
+                    }).join('');
+                fbar.innerHTML = `
+                    <span class="text-muted fw-semibold" style="font-size:11px;"><i class="fas fa-folder-tree me-1 text-navy"></i>Folder Paket:</span>
+                    ${chips}
+                `;
+                fbar.classList.remove('d-none');
+            } else {
+                fbar.innerHTML = '';
+                fbar.classList.add('d-none');
+            }
+        }
+        if (KMB_COL_ACTIVE_FOLDER !== 'all') {
+            list = list.filter(a => (a.category_name || 'Umum KMB').trim() === KMB_COL_ACTIVE_FOLDER);
+        }
+        list = [...list].sort((x, y) => String(x.title || '').localeCompare(String(y.title || ''), 'id', { numeric: true, sensitivity: 'base' }));
+
+        const emptyBtn = (KMB_COL_ACTIVE_FOLDER !== 'all' && hasKmbPerm('upload_archive'))
+            ? `<div class="mt-2"><button type="button" onclick="openUploadFromKmbCollection()" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-cloud-arrow-up me-1"></i> Upload ke ${esc(formatKmbPaketFolder(KMB_COL_ACTIVE_FOLDER))}</button></div>`
+            : '';
         document.getElementById('kmb-collection-grid').innerHTML = list.length ? list.map(a => buildKmbCard(a)).join('')
-            : `<div class="col-12 text-center py-5 text-muted small">Belum ada koleksi pada menu ini.</div>`;
+            : `<div class="col-12 text-center py-5 text-muted small"><i class="fas fa-folder-open fs-2 mb-2 d-block text-warning"></i>Belum ada koleksi pada ${KMB_COL_ACTIVE_FOLDER !== 'all' ? esc(formatKmbPaketFolder(KMB_COL_ACTIVE_FOLDER)) : 'menu ini'}.${emptyBtn}</div>`;
+    }
+
+    const KMB_FALLBACK_THUMB = 'https://images.unsplash.com/photo-1508344928928-7137b29de218?q=80&w=600&auto=format&fit=crop';
+
+    function isKmbImageArchive(a) {
+        if (!a) return false;
+        if (a.is_image_media) return true;
+        if (/^image\//i.test(a.mime_type || '')) return true;
+        const fmt = String(a.file_format || '').toUpperCase();
+        if (['JPG', 'JPEG', 'PNG', 'GIF', 'WEBP', 'BMP', 'SVG'].includes(fmt)) return true;
+        return /\.(jpe?g|png|gif|webp|bmp|svg)(\?.*)?$/i.test(a.media_url || a.original_filename || '');
+    }
+
+    function getKmbThumbUrl(a) {
+        if (!a) return '';
+        if (a.thumbnail_url) return a.thumbnail_url;
+        if (isKmbImageArchive(a) && a.media_url) return a.media_url;
+        return '';
+    }
+
+    function canEditKmbArchive(a) {
+        if (!a || !KMB_STATE.user) return false;
+        return hasKmbPerm('upload_archive') || hasKmbPerm('delete_archive') || KMB_STATE.user.id === a.uploaded_by;
+    }
+
+    function openEditKmbArchive(id) {
+        const a = (KMB_STATE.archives || []).find(item => item.id === id);
+        if (!a) return;
+        const catSel = document.getElementById('ked-cat');
+        if (catSel) {
+            catSel.innerHTML = `<option value="">-- Pilih Kategori --</option>` + (KMB_STATE.categories || []).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+            catSel.value = a.kmb_category_id || '';
+        }
+        document.getElementById('kmb-edit-modal-title').innerHTML = `<i class="fas fa-pen me-2 text-warning"></i>Edit Arsip KMB — ${esc(a.archive_number)}`;
+        document.getElementById('ked-id').value = a.id;
+        document.getElementById('ked-title').value = a.title || '';
+        document.getElementById('ked-media-type').value = a.media_type || 'video';
+        document.getElementById('ked-section').value = a.archive_section || 'video';
+        document.getElementById('ked-status').value = a.status || 'tersedia';
+        document.getElementById('ked-platform').value = a.platform_target || '';
+        document.getElementById('ked-activity-date').value = a.activity_date || '';
+        document.getElementById('ked-prod-date').value = a.production_date || '';
+        document.getElementById('ked-pub-date').value = a.publish_date || '';
+        document.getElementById('ked-producer').value = a.producer_name || '';
+        document.getElementById('ked-team').value = a.production_team || '';
+        document.getElementById('ked-cameraman').value = a.cameraman_name || '';
+        document.getElementById('ked-editor').value = a.editor_name || '';
+        document.getElementById('ked-source').value = a.source_person || '';
+        document.getElementById('ked-location').value = a.location || '';
+        document.getElementById('ked-duration').value = a.media_duration || '';
+        document.getElementById('ked-format').value = a.file_format || '';
+        document.getElementById('ked-external-url').value = a.external_media_url || '';
+        document.getElementById('ked-thumb-url').value = (a.thumbnail_url && /^https?:\/\//i.test(a.thumbnail_url)) ? a.thumbnail_url : '';
+        document.getElementById('ked-keywords').value = a.keywords || '';
+        document.getElementById('ked-desc').value = a.description || '';
+        const mf = document.getElementById('ked-media-file'); if (mf) mf.value = '';
+        const tf = document.getElementById('ked-thumb-file'); if (tf) tf.value = '';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalKmbEdit')).show();
+    }
+
+    async function handleUpdateKmbArchive(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btn-kmb-edit-submit');
+        btn.disabled = true;
+        const id = document.getElementById('ked-id').value;
+        const fd = new FormData();
+        fd.append('title', document.getElementById('ked-title').value.trim());
+        if (document.getElementById('ked-cat').value) fd.append('kmb_category_id', document.getElementById('ked-cat').value);
+        fd.append('media_type', document.getElementById('ked-media-type').value);
+        fd.append('archive_section', document.getElementById('ked-section').value);
+        fd.append('status', document.getElementById('ked-status').value);
+        fd.append('platform_target', document.getElementById('ked-platform').value.trim());
+        fd.append('activity_date', document.getElementById('ked-activity-date').value);
+        if (document.getElementById('ked-prod-date').value) fd.append('production_date', document.getElementById('ked-prod-date').value);
+        if (document.getElementById('ked-pub-date').value) fd.append('publish_date', document.getElementById('ked-pub-date').value);
+        fd.append('producer_name', document.getElementById('ked-producer').value.trim());
+        fd.append('production_team', document.getElementById('ked-team').value.trim());
+        fd.append('cameraman_name', document.getElementById('ked-cameraman').value.trim());
+        fd.append('editor_name', document.getElementById('ked-editor').value.trim());
+        fd.append('source_person', document.getElementById('ked-source').value.trim());
+        fd.append('location', document.getElementById('ked-location').value.trim());
+        fd.append('media_duration', document.getElementById('ked-duration').value.trim());
+        fd.append('file_format', document.getElementById('ked-format').value.trim());
+        fd.append('keywords', document.getElementById('ked-keywords').value.trim());
+        fd.append('description', document.getElementById('ked-desc').value.trim());
+        let extUrl = document.getElementById('ked-external-url').value.trim();
+        if (extUrl && !/^https?:\/\//i.test(extUrl)) extUrl = 'https://' + extUrl.replace(/^\/+/, '');
+        fd.append('external_media_url', extUrl);
+        if (document.getElementById('ked-thumb-url').value.trim()) fd.append('thumbnail_url', document.getElementById('ked-thumb-url').value.trim());
+        if (document.getElementById('ked-media-file').files[0]) fd.append('media_file', document.getElementById('ked-media-file').files[0]);
+        if (document.getElementById('ked-thumb-file').files[0]) fd.append('thumbnail_file', document.getElementById('ked-thumb-file').files[0]);
+
+        try {
+            const res = await fetch(`${KMB_ROUTES.archivesBase}/${id}`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getKmbCsrf() },
+                body: fd,
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                const firstErr = json.errors ? Object.values(json.errors).flat()[0] : null;
+                throw new Error(firstErr || json.message || 'Gagal memperbarui arsip KMB.');
+            }
+            KMB_STATE = json.data;
+            bootstrap.Modal.getInstance(document.getElementById('modalKmbEdit'))?.hide();
+            renderAllKmb();
+            notifyKmb(json.message);
+        } catch (err) {
+            notifyKmb(err.message, true);
+        } finally {
+            btn.disabled = false;
+        }
     }
 
     function buildKmbCard(a) {
         const icon = a.media_type === 'video' ? 'fa-play-circle text-danger' : a.media_type === 'audio' ? 'fa-volume-high text-primary' : a.media_type === 'foto' ? 'fa-image text-success' : 'fa-file-pdf text-warning';
-        const thumb = a.thumbnail_url || 'https://images.unsplash.com/photo-1508344928928-7137b29de218?q=80&w=600&auto=format&fit=crop';
+        const thumb = getKmbThumbUrl(a) || KMB_FALLBACK_THUMB;
         const badgeCls = a.status === 'dipinjam' ? 'text-bg-warning' : 'text-bg-success';
         return `
             <div class="col-sm-6 col-xl-4">
                 <div class="card border shadow-sm h-100 overflow-hidden" style="cursor:pointer;" onclick="openKmbDetail(${a.id})">
                     <div class="position-relative">
-                        <img src="${esc(thumb)}" class="w-100 kmb-thumb" alt="${esc(a.title)}">
+                        <img src="${esc(thumb)}" onerror="this.onerror=null;this.src='${KMB_FALLBACK_THUMB}';" class="w-100 kmb-thumb" alt="${esc(a.title)}">
                         <span class="badge bg-dark bg-opacity-75 position-absolute top-0 start-0 m-2 font-monospace">${esc(a.archive_number)}</span>
                         <span class="badge ${badgeCls} position-absolute top-0 end-0 m-2">${esc(a.status_label)}</span>
                         <span class="badge bg-navy position-absolute bottom-0 end-0 m-2">${esc(a.file_format)} • ${esc(a.media_duration || '-')}</span>
@@ -316,6 +481,7 @@
                         <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center gap-2" style="font-size:11px;">
                             <span class="text-secondary text-truncate"><i class="fas fa-people-group me-1"></i>${esc(a.production_team)}</span>
                             <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                ${canEditKmbArchive(a) ? `<button type="button" onclick="event.stopPropagation(); openEditKmbArchive(${a.id})" class="badge text-bg-light border text-navy" title="Edit Arsip KMB"><i class="fas fa-pen"></i></button>` : ''}
                                 ${a.external_media_url ? `<a href="${esc(a.external_media_url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" class="badge text-bg-primary text-decoration-none" title="Buka Tautan Media Eksternal"><i class="fas fa-link me-1"></i>Link</a>` : ''}
                                 <span class="fw-bold text-danger">Putar &amp; Detail <i class="fas fa-angle-right"></i></span>
                             </div>
@@ -340,17 +506,32 @@
         const player = document.getElementById('kdet-player');
         const extLink = a.external_media_url || '';
         const primaryUrl = a.media_url || extLink;
+        const thumbUrl = getKmbThumbUrl(a);
+        const isImage = isKmbImageArchive(a);
         const isDriveUrl = /drive\.google\.com/i.test(primaryUrl);
         const driveFileMatch = primaryUrl.match(/drive\.google\.com\/file\/d\/([^\/?#]+)/i);
         const ytMatch = primaryUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{6,})/i);
         const isDirectMedia = a.is_private_file || /\.(mp4|webm|ogg|mov|m4v|mp3|wav|m4a|aac|jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(primaryUrl);
 
-        if (ytMatch) {
+        if (a.is_private_file && isImage && a.media_url) {
+            player.innerHTML = `
+                <div class="w-100 text-center">
+                    <img src="${esc(a.media_url)}" class="img-fluid w-100" style="max-height:360px; object-fit:contain;" alt="${esc(a.title)}">
+                    ${extLink ? `<div class="p-2 bg-black bg-opacity-50 d-flex justify-content-center"><a href="${esc(extLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-warning text-dark fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka Tautan Media Eksternal</a></div>` : ''}
+                </div>`;
+        } else if (ytMatch) {
             player.innerHTML = `<iframe src="https://www.youtube.com/embed/${esc(ytMatch[1])}" class="w-100 border-0" style="height:340px;" allowfullscreen></iframe>`;
         } else if (driveFileMatch) {
             player.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(driveFileMatch[1])}/preview" class="w-100 border-0" style="height:340px;" allow="autoplay"></iframe>`;
         } else if (isDriveUrl) {
-            player.innerHTML = `
+            player.innerHTML = thumbUrl ? `
+                <div class="w-100 text-center">
+                    <img src="${esc(thumbUrl)}" class="img-fluid w-100" style="max-height:310px; object-fit:contain;" alt="${esc(a.title)}">
+                    <div class="p-2 bg-black bg-opacity-75 d-flex flex-wrap align-items-center justify-content-between gap-2 px-3">
+                        <span class="small text-white-50 text-truncate"><i class="fab fa-google-drive text-warning me-1"></i>${esc(a.title)}</span>
+                        <a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka Tautan Google Drive</a>
+                    </div>
+                </div>` : `
                 <div class="p-4 text-center w-100">
                     <i class="fab fa-google-drive fa-3x text-warning mb-3"></i>
                     <div class="fw-bold mb-1">${esc(a.title)}</div>
@@ -358,19 +539,32 @@
                     <a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka Tautan Google Drive</a>
                 </div>`;
         } else if (primaryUrl && !isDirectMedia && extLink) {
-            player.innerHTML = `
+            player.innerHTML = thumbUrl ? `
+                <div class="w-100 text-center">
+                    <img src="${esc(thumbUrl)}" class="img-fluid w-100" style="max-height:310px; object-fit:contain;" alt="${esc(a.title)}">
+                    <div class="p-2 bg-black bg-opacity-75 d-flex flex-wrap align-items-center justify-content-between gap-2 px-3">
+                        <span class="small text-white-50 text-truncate">${esc(a.title)}</span>
+                        <a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka Tautan Media Eksternal</a>
+                    </div>
+                </div>` : `
                 <div class="p-4 text-center w-100">
                     <i class="fas fa-arrow-up-right-from-square fa-3x text-warning mb-3"></i>
                     <div class="fw-bold mb-1">${esc(a.title)}</div>
                     <div class="small text-white-50 mb-3 text-break">${esc(primaryUrl)}</div>
                     <a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka Tautan Media Eksternal</a>
                 </div>`;
-        } else if (a.media_type === 'video' && primaryUrl) {
-            player.innerHTML = `<video controls playsinline class="w-100" style="max-height:360px;" poster="${esc(a.thumbnail_url || '')}"><source src="${esc(primaryUrl)}" type="${esc(a.mime_type || 'video/mp4')}"></video>`;
+        } else if (a.media_type === 'video' && primaryUrl && !isImage) {
+            player.innerHTML = `<video controls playsinline class="w-100" style="max-height:360px;" poster="${esc(thumbUrl)}"><source src="${esc(primaryUrl)}" type="${esc(a.mime_type || 'video/mp4')}"></video>`;
         } else if (a.media_type === 'audio' && primaryUrl) {
             player.innerHTML = `<div class="p-4 text-center w-100"><i class="fas fa-waveform-lines fa-3x text-danger mb-3"></i><div class="fw-bold mb-1">${esc(a.original_filename || a.title)}</div><div class="small text-white-50 mb-3">HTML5 Audio Player • Durasi ${esc(a.media_duration || '-')}</div><audio controls class="w-100"><source src="${esc(primaryUrl)}" type="${esc(a.mime_type || 'audio/mpeg')}"></audio></div>`;
-        } else if (a.media_type === 'foto' && (primaryUrl || a.thumbnail_url)) {
-            player.innerHTML = `<img src="${esc(primaryUrl || a.thumbnail_url)}" class="img-fluid w-100" style="max-height:360px; object-fit:contain;">`;
+        } else if ((a.media_type === 'foto' || isImage) && (primaryUrl || thumbUrl)) {
+            player.innerHTML = `<img src="${esc(isImage ? (a.media_url || thumbUrl) : (thumbUrl || primaryUrl))}" class="img-fluid w-100" style="max-height:360px; object-fit:contain;" alt="${esc(a.title)}">`;
+        } else if (thumbUrl) {
+            player.innerHTML = `
+                <div class="w-100 text-center">
+                    <img src="${esc(thumbUrl)}" class="img-fluid w-100" style="max-height:310px; object-fit:contain;" alt="${esc(a.title)}">
+                    ${primaryUrl ? `<div class="p-2 bg-black bg-opacity-75"><a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka / Unduh Media</a></div>` : ''}
+                </div>`;
         } else {
             player.innerHTML = `<div class="p-4 text-center"><i class="fas fa-file-lines fa-3x text-warning mb-2"></i><div class="fw-bold">${esc(a.original_filename || a.title)}</div><div class="small text-white-50 mb-3">${esc(a.file_format)} • ${fmtBytes(a.file_size)}</div>${primaryUrl ? `<a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red">Buka / Unduh Dokumen</a>` : ''}</div>`;
         }
@@ -398,6 +592,9 @@
         let btns = '';
         if (extLink) btns += `<a href="${esc(extLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-warning text-dark fw-bold"><i class="fas fa-external-link-alt me-1"></i> Buka Tautan Eksternal</a>`;
         if (a.media_url && a.media_url !== extLink) btns += `<a href="${esc(a.media_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-navy"><i class="fas fa-download me-1"></i> Unduh / Buka Media</a>`;
+        if (canEditKmbArchive(a)) {
+            btns += `<button type="button" onclick="bootstrap.Modal.getInstance(document.getElementById('modalKmbDetail'))?.hide(); openEditKmbArchive(${a.id});" class="btn btn-sm btn-outline-primary"><i class="fas fa-pen me-1"></i> Edit</button>`;
+        }
         if (hasKmbPerm('delete_archive') || (KMB_STATE.user && KMB_STATE.user.id === a.uploaded_by)) {
             btns += `<button onclick="deleteKmbArchive(${a.id})" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash me-1"></i> Hapus</button>`;
         }
@@ -420,21 +617,68 @@
         `).join('');
     }
 
+    let KMB_ACTIVE_PAKET_FOLDER = null;
+    let KMB_BUKTI_ACTIVE_FOLDER = 'all';
+
+    function formatKmbPaketFolder(name) {
+        const clean = String(name || 'Umum KMB').trim();
+        return /^paket\s+/i.test(clean) ? clean : `Paket ${clean}`;
+    }
+
     function renderKmbFolders() {
+        const allArchives = KMB_STATE.archives || [];
+        const cats = [...(KMB_STATE.categories || [])].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id', { numeric: true, sensitivity: 'base' }));
         const folders = KMB_STATE.folders || [];
-        let html = `<button onclick="selectKmbFolder(null)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${KMB_ACTIVE_FOLDER === null ? 'active bg-navy border-navy' : ''}"><span><i class="fas fa-folder-open me-2 text-warning"></i>Semua Folder KMB</span><span class="badge text-bg-light text-dark">${(KMB_STATE.archives || []).length}</span></button>`;
-        html += folders.map(f => `<button onclick="selectKmbFolder(${f.id})" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${KMB_ACTIVE_FOLDER === f.id ? 'active bg-navy border-navy' : ''}"><span class="text-truncate"><i class="fas fa-folder text-warning me-2"></i>${esc(f.name)}</span><span class="badge text-bg-light text-dark">${f.archives_count}</span></button>`).join('');
+        const isAll = KMB_ACTIVE_FOLDER === null && KMB_ACTIVE_PAKET_FOLDER === null;
+        let html = `<button onclick="selectKmbFolder(null)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${isAll ? 'active bg-navy border-navy' : ''}"><span><i class="fas fa-folder-open me-2 text-warning"></i>Semua Folder Paket KMB</span><span class="badge text-bg-light text-dark">${allArchives.length}</span></button>`;
+        if (cats.length) {
+            html += `<div class="list-group-item bg-light text-uppercase fw-bold text-muted py-1" style="font-size:10px;">Folder Berdasarkan Nama Paket</div>`;
+            html += cats.map(c => {
+                const cnt = allArchives.filter(a => String(a.kmb_category_id) === String(c.id) || (a.category_name || '').toLowerCase() === (c.name || '').toLowerCase()).length;
+                const active = KMB_ACTIVE_PAKET_FOLDER === c.name;
+                return `<button type="button" data-paket="${esc(c.name)}" onclick="selectKmbPaketFolder(this.dataset.paket)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${active ? 'active bg-navy border-navy' : ''}"><span class="text-truncate"><i class="fas fa-folder${active ? '-open' : ''} text-warning me-2"></i>${esc(formatKmbPaketFolder(c.name))}</span><span class="badge text-bg-light text-dark">${cnt}</span></button>`;
+            }).join('');
+        }
+        const catNames = new Set(cats.flatMap(c => [String(c.name || '').toLowerCase(), formatKmbPaketFolder(c.name).toLowerCase()]));
+        const extra = folders.filter(f => !catNames.has(String(f.name || '').toLowerCase()));
+        if (extra.length) {
+            html += `<div class="list-group-item bg-light text-uppercase fw-bold text-muted py-1" style="font-size:10px;">Folder Penyimpanan Lainnya</div>`;
+            html += extra.map(f => `<button onclick="selectKmbFolder(${f.id})" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${KMB_ACTIVE_FOLDER === f.id ? 'active bg-navy border-navy' : ''}"><span class="text-truncate"><i class="fas fa-folder text-warning me-2"></i>${esc(cleanKmbFolderName(f.name))}</span><span class="badge text-bg-light text-dark">${f.archives_count}</span></button>`).join('');
+        }
         document.getElementById('kmb-folder-tree').innerHTML = html;
 
-        const active = folders.find(f => f.id === KMB_ACTIVE_FOLDER);
-        document.getElementById('kmb-folder-title').innerHTML = `<i class="fas fa-folder-open text-warning me-2"></i>${esc(active ? active.name : 'Semua Folder Arsip KMB')}`;
-        document.getElementById('kmb-folder-path').textContent = active ? active.path : '/kmb/2026';
+        let list = allArchives;
+        let titleText = 'Semua Folder Paket KMB';
+        let pathText = `/kmb/${new Date().getFullYear()}`;
+        if (KMB_ACTIVE_PAKET_FOLDER !== null) {
+            const mc = cats.find(c => c.name === KMB_ACTIVE_PAKET_FOLDER);
+            titleText = formatKmbPaketFolder(KMB_ACTIVE_PAKET_FOLDER);
+            pathText = `/kmb/${new Date().getFullYear()}/${KMB_ACTIVE_PAKET_FOLDER.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+            list = allArchives.filter(a => (mc && String(a.kmb_category_id) === String(mc.id)) || String(a.category_name || '').toLowerCase() === KMB_ACTIVE_PAKET_FOLDER.toLowerCase());
+        } else if (KMB_ACTIVE_FOLDER !== null) {
+            const active = folders.find(f => f.id === KMB_ACTIVE_FOLDER);
+            titleText = active ? cleanKmbFolderName(active.name) : 'Folder Arsip KMB';
+            pathText = active ? realtimeKmbFolderPath(active.path) : `/kmb/${new Date().getFullYear()}`;
+            list = allArchives.filter(a => a.kmb_folder_id === KMB_ACTIVE_FOLDER);
+        }
+        list = [...list].sort((x, y) => String(x.title || '').localeCompare(String(y.title || ''), 'id', { numeric: true, sensitivity: 'base' }));
 
-        const list = KMB_ACTIVE_FOLDER === null ? (KMB_STATE.archives || []) : (KMB_STATE.archives || []).filter(a => a.kmb_folder_id === KMB_ACTIVE_FOLDER);
+        document.getElementById('kmb-folder-title').innerHTML = `<i class="fas fa-folder-open text-warning me-2"></i>${esc(titleText)}`;
+        document.getElementById('kmb-folder-path').textContent = pathText;
         document.getElementById('kmb-folder-count').textContent = `${list.length} berkas`;
         document.getElementById('kmb-folder-grid').innerHTML = list.length ? list.map(a => buildKmbCard(a)).join('') : `<div class="col-12 text-center py-4 text-muted small">Folder ini masih kosong.</div>`;
     }
-    function selectKmbFolder(id) { KMB_ACTIVE_FOLDER = id; renderKmbFolders(); }
+    function selectKmbFolder(id) { KMB_ACTIVE_PAKET_FOLDER = null; KMB_ACTIVE_FOLDER = id; renderKmbFolders(); }
+    function selectKmbPaketFolder(name) { KMB_ACTIVE_FOLDER = null; KMB_ACTIVE_PAKET_FOLDER = name; renderKmbFolders(); }
+    function selectKmbBuktiFolder(name) { KMB_BUKTI_ACTIVE_FOLDER = (KMB_BUKTI_ACTIVE_FOLDER === name) ? 'all' : (name || 'all'); renderKmbBuktiTayang(); }
+    function openUploadFromKmbBukti() {
+        switchKmbModule('upload');
+        if (KMB_BUKTI_ACTIVE_FOLDER && KMB_BUKTI_ACTIVE_FOLDER !== 'all') {
+            const cat = (KMB_STATE.categories || []).find(c => String(c.name || '').toLowerCase() === KMB_BUKTI_ACTIVE_FOLDER.toLowerCase());
+            if (cat && document.getElementById('kup-cat')) document.getElementById('kup-cat').value = cat.id;
+        }
+        document.getElementById('kup-title')?.focus();
+    }
 
     function renderKmbSearch() {
         const q = (document.getElementById('ksearch-q')?.value || '').trim().toLowerCase();
@@ -461,6 +705,7 @@
                 <td><span class="badge ${a.status === 'dipinjam' ? 'text-bg-warning' : 'text-bg-success'}">${esc(a.status_label)}</span></td>
                 <td class="text-end text-nowrap">
                     ${a.external_media_url ? `<a href="${esc(a.external_media_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary me-1" title="Buka Tautan Media Eksternal"><i class="fas fa-link"></i></a>` : ''}
+                    ${canEditKmbArchive(a) ? `<button type="button" onclick="openEditKmbArchive(${a.id})" class="btn btn-sm btn-outline-primary me-1" title="Edit Arsip KMB"><i class="fas fa-pen"></i></button>` : ''}
                     <button onclick="openKmbDetail(${a.id})" class="btn btn-sm btn-tvri-navy"><i class="fas fa-play me-1"></i> Detail</button>
                 </td>
             </tr>
@@ -533,6 +778,37 @@
             ).toLowerCase().includes(q));
         }
 
+        const fbar = document.getElementById('kmb-bukti-folder-bar');
+        if (fbar) {
+            const counts = {};
+            (KMB_STATE.categories || []).forEach(c => { const n = String(c.name || '').trim(); if (n && !/^(paket\s+)?umum(\s+kmb)?$/i.test(n)) counts[n] = 0; });
+            list.forEach(a => {
+                const p = (a.category_name || '').trim();
+                if (p && !/^(paket\s+)?umum(\s+kmb)?$/i.test(p)) counts[p] = (counts[p] || 0) + 1;
+            });
+            if (Object.keys(counts).length > 0) {
+                if (KMB_BUKTI_ACTIVE_FOLDER !== 'all' && !(KMB_BUKTI_ACTIVE_FOLDER in counts)) KMB_BUKTI_ACTIVE_FOLDER = 'all';
+                const chips = Object.entries(counts)
+                    .sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true, sensitivity: 'base' }))
+                    .map(([name, count]) => {
+                        const active = KMB_BUKTI_ACTIVE_FOLDER === name;
+                        return `<button type="button" data-paket="${esc(name)}" onclick="selectKmbBuktiFolder(this.dataset.paket)" class="btn btn-sm py-0 px-2 fw-semibold ${active ? 'btn-tvri-red' : 'btn-white bg-white border text-navy'}" style="font-size:11.5px;"><i class="fas fa-folder${active ? '-open' : ''} me-1 text-warning"></i>${esc(formatKmbPaketFolder(name))} <span class="badge ${active ? 'bg-light text-danger' : 'bg-navy-subtle text-navy'} ms-1">${count}</span></button>`;
+                    }).join('');
+                fbar.innerHTML = `
+                    <span class="text-muted fw-semibold" style="font-size:11px;"><i class="fas fa-folder-tree me-1 text-navy"></i>Folder Paket:</span>
+                    ${chips}
+                `;
+                fbar.classList.remove('d-none');
+            } else {
+                fbar.innerHTML = '';
+                fbar.classList.add('d-none');
+            }
+        }
+        if (KMB_BUKTI_ACTIVE_FOLDER !== 'all') {
+            list = list.filter(a => (a.category_name || 'Umum KMB').trim() === KMB_BUKTI_ACTIVE_FOLDER);
+        }
+        list = [...list].sort((x, y) => String(x.title || '').localeCompare(String(y.title || ''), 'id', { numeric: true, sensitivity: 'base' }));
+
         tbody.innerHTML = list.length ? list.map(a => `
             <tr>
                 <td class="font-monospace fw-bold text-danger">${esc(a.archive_number)}</td>
@@ -544,6 +820,7 @@
                 <td><span class="badge ${a.status === 'dipinjam' ? 'text-bg-warning' : 'text-bg-success'}">${esc(a.status_label)}</span></td>
                 <td class="text-end text-nowrap">
                     ${a.external_media_url ? `<a href="${esc(a.external_media_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary me-1" title="Buka Tautan Media Eksternal"><i class="fas fa-link"></i></a>` : ''}
+                    ${canEditKmbArchive(a) ? `<button type="button" onclick="openEditKmbArchive(${a.id})" class="btn btn-sm btn-outline-primary me-1" title="Edit Bukti Tayang KMB"><i class="fas fa-pen"></i></button>` : ''}
                     <button onclick="openKmbDetail(${a.id})" class="btn btn-sm btn-tvri-navy"><i class="fas fa-eye me-1"></i> Detail</button>
                 </td>
             </tr>
@@ -598,6 +875,7 @@
                 </td>
                 <td class="text-end text-nowrap">
                     ${a.external_media_url ? `<a href="${esc(a.external_media_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary me-1" title="Buka Tautan Media Eksternal"><i class="fas fa-link"></i></a>` : ''}
+                    ${canEditKmbArchive(a) ? `<button type="button" onclick="openEditKmbArchive(${a.id})" class="btn btn-sm btn-outline-primary me-1" title="Edit Arsip KMB"><i class="fas fa-pen"></i></button>` : ''}
                     <button onclick="openKmbDetail(${a.id})" class="btn btn-sm btn-tvri-navy"><i class="fas fa-circle-info me-1"></i> Detail</button>
                     ${canDelete || (KMB_STATE.user && KMB_STATE.user.id === a.uploaded_by) ? `<button onclick="deleteKmbArchive(${a.id})" class="btn btn-sm btn-outline-danger ms-1" title="Hapus Arsip"><i class="fas fa-trash"></i></button>` : ''}
                 </td>

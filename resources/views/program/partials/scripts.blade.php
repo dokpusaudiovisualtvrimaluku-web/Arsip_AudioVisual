@@ -383,8 +383,8 @@
                     maintainAspectRatio: false,
                     plugins: { legend: { display: false } },
                     scales: {
-                        x: { ticks: { color: '#bfdbfe', font: { size: 10 } }, grid: { display: false } },
-                        y: { beginAtZero: true, ticks: { stepSize: 1, color: '#93c5fd', font: { size: 10 } }, grid: { color: 'rgba(59,130,246,0.15)' } }
+                        x: { ticks: { color: '#334155', font: { size: 10 } }, grid: { display: false } },
+                        y: { beginAtZero: true, ticks: { stepSize: 1, color: '#64748b', font: { size: 10 } }, grid: { color: 'rgba(15,23,42,0.08)' } }
                     }
                 }
             });
@@ -401,8 +401,8 @@
                     labels,
                     datasets: [{
                         data: labels.map(l => catCounts[l]),
-                        backgroundColor: ['#06b6d4', '#3b82f6', '#f59e0b', '#10b981', '#ef4444', '#a855f7'],
-                        borderColor: '#0d2247',
+                        backgroundColor: ['#0b1f3a', '#005aa9', '#e50914', '#10b981', '#f59e0b', '#6366f1'],
+                        borderColor: '#ffffff',
                         borderWidth: 2
                     }]
                 },
@@ -410,7 +410,7 @@
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: { position: 'bottom', labels: { color: '#dbeafe', font: { size: 10 }, boxWidth: 10 } }
+                        legend: { position: 'bottom', labels: { color: '#334155', font: { size: 10 }, boxWidth: 10 } }
                     }
                 }
             });
@@ -662,10 +662,10 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: {
-                    x: { ticks: { color: '#bfdbfe', font: { size: 10 } }, grid: { display: false } },
-                    y: { beginAtZero: true, max: 100, ticks: { color: '#93c5fd', font: { size: 10 } }, grid: { color: 'rgba(59,130,246,0.15)' } }
+                    x: { ticks: { color: '#334155', font: { size: 10 } }, grid: { display: false } },
+                    y: { beginAtZero: true, max: 100, ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: 'rgba(15,23,42,0.08)' } }
                 },
-                plugins: { legend: { labels: { color: '#dbeafe', font: { size: 10 } } } }
+                plugins: { legend: { labels: { color: '#334155', font: { size: 10 } } } }
             }
         });
     }
@@ -846,6 +846,26 @@
         `).join('') : `<tr><td colspan="6" class="p-6 text-center text-blue-300">Tidak ditemukan metadata program pada tahun ${yr === 'all' ? 'ini' : esc(yr)}.</td></tr>`;
     }
 
+    let ECC_ACTIVE_BUKTI_FOLDER = 'all';
+
+    function formatEccFolderLabel(name) {
+        const clean = String(name || 'Program Umum').trim();
+        return /^paket\s+/i.test(clean) ? clean : `Paket ${clean}`;
+    }
+
+    function selectEccBuktiFolder(folderName) {
+        ECC_ACTIVE_BUKTI_FOLDER = (ECC_ACTIVE_BUKTI_FOLDER === folderName) ? 'all' : (folderName || 'all');
+        renderEccBuktiTayang();
+    }
+
+    function openScheduleFromBuktiFolder() {
+        openScheduleModal();
+        if (ECC_ACTIVE_BUKTI_FOLDER && ECC_ACTIVE_BUKTI_FOLDER !== 'all') {
+            const titleEl = document.getElementById('sch-program-title');
+            if (titleEl) titleEl.value = ECC_ACTIVE_BUKTI_FOLDER;
+        }
+    }
+
     function renderEccBuktiTayang() {
         const q = (document.getElementById('ecc-bukti-search')?.value || '').trim().toLowerCase();
         const yr = document.getElementById('ecc-bukti-year')?.value || 'all';
@@ -857,6 +877,42 @@
         if (q) {
             list = list.filter(s => ((s.program_code || '') + ' ' + (s.program_title || '') + ' ' + (s.operator_name || '') + ' ' + (s.channel || '') + ' ' + (s.slot_type || '')).toLowerCase().includes(q));
         }
+
+        const fbar = document.getElementById('ecc-bukti-folder-bar');
+        if (fbar) {
+            const counts = {};
+            (ECC_STATE.programs || []).forEach(p => {
+                const n = String(p.title || '').trim();
+                if (n && !/^(paket\s+)?(program\s+)?umum$/i.test(n)) counts[n] = 0;
+            });
+            list.forEach(s => {
+                const p = (s.program_title || '').trim();
+                if (p && !/^(paket\s+)?(program\s+)?umum$/i.test(p)) counts[p] = (counts[p] || 0) + 1;
+            });
+            if (Object.keys(counts).length > 0) {
+                if (ECC_ACTIVE_BUKTI_FOLDER !== 'all' && !(ECC_ACTIVE_BUKTI_FOLDER in counts)) ECC_ACTIVE_BUKTI_FOLDER = 'all';
+                const chips = Object.entries(counts)
+                    .sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true, sensitivity: 'base' }))
+                    .map(([name, count]) => {
+                        const active = ECC_ACTIVE_BUKTI_FOLDER === name;
+                        return `<button type="button" data-folder="${esc(name)}" onclick="selectEccBuktiFolder(this.dataset.folder)" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold transition-all ${active ? 'bg-emerald-500 text-[#051229] border-emerald-400' : 'bg-[#071633] text-blue-100 border-blue-700/70 hover:border-cyan-400'}"><i class="fas fa-folder${active ? '-open' : ''} ${active ? 'text-[#051229]' : 'text-amber-400'}"></i><span>${esc(formatEccFolderLabel(name))}</span><span class="px-1.5 py-0.2 rounded text-[10px] ${active ? 'bg-black/20 text-[#051229]' : 'bg-blue-900/80 text-cyan-300'}">${count}</span></button>`;
+                    }).join('');
+                fbar.innerHTML = `
+                    <span class="text-blue-300 font-semibold mr-1"><i class="fas fa-folder-tree text-cyan-400 mr-1"></i>Folder Paket:</span>
+                    ${chips}
+                `;
+                fbar.classList.remove('hidden');
+                fbar.classList.add('flex');
+            } else {
+                fbar.innerHTML = '';
+                fbar.classList.add('hidden');
+                fbar.classList.remove('flex');
+            }
+        }
+        if (ECC_ACTIVE_BUKTI_FOLDER !== 'all') {
+            list = list.filter(s => (s.program_title || 'Program Umum').trim() === ECC_ACTIVE_BUKTI_FOLDER);
+        }
+        list = [...list].sort((x, y) => String(x.program_title || '').localeCompare(String(y.program_title || ''), 'id', { numeric: true, sensitivity: 'base' }));
 
         const canSch = hasPerm('manage_schedule');
         const tbody = document.getElementById('ecc-bukti-tbody');
@@ -937,6 +993,7 @@
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                         ${d.url ? `<a href="${esc(d.url)}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-300 border border-cyan-500/30 text-xs" title="Buka / Unduh"><i class="fas fa-external-link-alt"></i></a>` : ''}
+                        <button onclick="openEditDocumentModal(${d.id})" class="px-2.5 py-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/40 text-cyan-300 border border-blue-500/30 text-xs" title="Edit Dokumen"><i class="fas fa-pen"></i></button>
                         <button onclick="deleteDocument(${d.id})" class="px-2.5 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30 text-xs" title="Hapus"><i class="fas fa-trash"></i></button>
                     </div>
                 </div>
@@ -955,15 +1012,15 @@
                 labels: ['Dokumen', 'Foto', 'Video'],
                 datasets: [{
                     data: [counts.dokumen || 0, counts.foto || 0, counts.video || 0],
-                    backgroundColor: ['#06b6d4', '#10b981', '#f59e0b'],
-                    borderColor: '#0d2247',
+                    backgroundColor: ['#005aa9', '#10b981', '#e50914'],
+                    borderColor: '#ffffff',
                     borderWidth: 2
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { position: 'bottom', labels: { color: '#dbeafe', font: { size: 11 } } } }
+                plugins: { legend: { position: 'bottom', labels: { color: '#334155', font: { size: 11 } } } }
             }
         });
     }
@@ -1307,6 +1364,63 @@
             ECC_STATE.documents.unshift(json.document);
             ECC_STATE.analytics = json.analytics;
             document.getElementById('upload-document-form').reset();
+            renderAllEcc();
+            showEccToast(json.message, 'success');
+        } catch (err) {
+            showEccToast(err.message, 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function openEditDocumentModal(id) {
+        const doc = (ECC_STATE.documents || []).find(d => d.id === id);
+        if (!doc) return;
+        const sel = document.getElementById('edoc-program-id');
+        if (sel) {
+            sel.innerHTML = `<option value="">-- Umum / Bidang Program --</option>` + (ECC_STATE.programs || []).map(p => `<option value="${p.id}">[${esc(p.code)}] ${esc(p.title)}</option>`).join('');
+            sel.value = doc.broadcast_program_id || '';
+        }
+        document.getElementById('edoc-id').value = doc.id;
+        document.getElementById('edoc-title').value = doc.title || '';
+        document.getElementById('edoc-type').value = doc.doc_type || 'dokumen';
+        document.getElementById('edoc-category').value = doc.category || 'Naskah / Rundown';
+        document.getElementById('edoc-url').value = doc.external_url || '';
+        document.getElementById('edoc-notes').value = doc.notes || '';
+        const fileEl = document.getElementById('edoc-file');
+        if (fileEl) fileEl.value = '';
+        openModal('modal-edit-document');
+    }
+
+    async function handleUpdateDocument(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btn-edoc-save');
+        btn.disabled = true;
+        const id = document.getElementById('edoc-id').value;
+        const fd = new FormData();
+        const prgId = document.getElementById('edoc-program-id').value;
+        if (prgId) fd.append('broadcast_program_id', prgId);
+        fd.append('title', document.getElementById('edoc-title').value.trim());
+        fd.append('doc_type', document.getElementById('edoc-type').value);
+        fd.append('category', document.getElementById('edoc-category').value);
+        const extUrl = document.getElementById('edoc-url').value.trim();
+        if (extUrl) fd.append('external_url', extUrl);
+        fd.append('notes', document.getElementById('edoc-notes').value.trim());
+        const fileEl = document.getElementById('edoc-file');
+        if (fileEl && fileEl.files && fileEl.files[0]) {
+            fd.append('file', fileEl.files[0]);
+        }
+        try {
+            const res = await fetch(`${ECC_ROUTES.documentsBase}/${id}`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCsrf() },
+                body: fd,
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal memperbarui dokumen.');
+            ECC_STATE.documents = (ECC_STATE.documents || []).map(d => d.id === Number(id) ? json.document : d);
+            ECC_STATE.analytics = json.analytics;
+            closeModal('modal-edit-document');
             renderAllEcc();
             showEccToast(json.message, 'success');
         } catch (err) {

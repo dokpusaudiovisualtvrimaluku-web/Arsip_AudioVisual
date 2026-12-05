@@ -441,6 +441,54 @@ class ProgramEccController extends Controller
         ], 201);
     }
 
+    public function updateDocument(Request $request, ProgramDocument $document): JsonResponse
+    {
+        $user = Auth::user();
+        if (! $user->canProgramAction('upload_document') && ! $user->canProgramAction('delete_records') && $document->uploaded_by !== $user->id) {
+            return $this->forbiddenResponse('Anda tidak memiliki izin untuk mengubah dokumen ini.');
+        }
+
+        $validated = $request->validate([
+            'broadcast_program_id' => ['nullable', 'exists:broadcast_programs,id'],
+            'title' => ['required', 'string', 'max:255'],
+            'doc_type' => ['required', Rule::in(ProgramDocument::DOC_TYPES)],
+            'category' => ['required', Rule::in(ProgramDocument::CATEGORIES)],
+            'external_url' => ['nullable', 'url', 'max:2048'],
+            'file' => ['nullable', 'file', 'max:51200'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $updateData = [
+            'broadcast_program_id' => $validated['broadcast_program_id'] ?? null,
+            'title' => $validated['title'],
+            'doc_type' => $validated['doc_type'],
+            'category' => $validated['category'],
+            'external_url' => $validated['external_url'] ?? null,
+            'notes' => $validated['notes'] ?? null,
+        ];
+
+        if ($request->hasFile('file')) {
+            if ($document->file_path && str_starts_with($document->file_path, '/storage/program-documents/')) {
+                Storage::disk('public')->delete(ltrim(substr($document->file_path, strlen('/storage/')), '/'));
+            }
+            $uploaded = $request->file('file');
+            $storedPath = $uploaded->store('program-documents', 'public');
+            $updateData['file_path'] = '/storage/' . $storedPath;
+            $updateData['file_name'] = $uploaded->getClientOriginalName();
+            $updateData['file_size'] = $uploaded->getSize() ?: 0;
+            $updateData['mime_type'] = $uploaded->getMimeType();
+        }
+
+        $document->update($updateData);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Dokumen / media "' . $document->title . '" berhasil diperbarui.',
+            'document' => $document->fresh()->load('program')->toFrontendArray(),
+            'analytics' => $this->buildAnalytics(),
+        ]);
+    }
+
     public function destroyDocument(ProgramDocument $document): JsonResponse
     {
         $user = Auth::user();

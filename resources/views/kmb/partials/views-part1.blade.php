@@ -166,10 +166,11 @@
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <input type="text" id="kmb-collection-search" oninput="renderKmbCollection()" class="form-control form-control-sm" style="width:220px;" placeholder="Filter judul / nomor / tim...">
-                <button onclick="switchKmbModule('upload')" data-kmb-perm="upload_archive" class="btn btn-sm btn-tvri-navy"><i class="fas fa-plus me-1"></i> Upload Arsip</button>
+                <button onclick="openUploadFromKmbCollection()" data-kmb-perm="upload_archive" class="btn btn-sm btn-tvri-navy"><i class="fas fa-plus me-1"></i> Upload Arsip</button>
             </div>
         </div>
         <div class="card-body">
+            <div id="kmb-collection-folder-bar" class="d-none mb-3 px-3 py-2 rounded-3 bg-light border d-flex flex-wrap align-items-center gap-2 small"></div>
             <div id="kmb-collection-grid" class="row g-3"></div>
         </div>
     </div>
@@ -255,7 +256,7 @@
                 <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
                     <div>
                         <h6 id="kmb-folder-title" class="mb-0 fw-bold text-navy"><i class="fas fa-folder-open text-warning me-2"></i>Semua Folder Arsip KMB</h6>
-                        <small id="kmb-folder-path" class="text-muted font-monospace">/kmb/2026</small>
+                        <small id="kmb-folder-path" class="text-muted font-monospace">/kmb/{{ now()->format('Y') }}</small>
                     </div>
                     <span id="kmb-folder-count" class="badge text-bg-primary">0 berkas</span>
                 </div>

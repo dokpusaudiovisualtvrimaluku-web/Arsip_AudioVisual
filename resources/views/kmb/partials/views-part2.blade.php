@@ -382,9 +382,10 @@
                     @endfor
                 </select>
                 <input type="text" id="kmb-bukti-search" oninput="renderKmbBuktiTayang()" class="form-control form-control-sm" style="width:205px;" placeholder="Cari nomor / judul / platform...">
-                <button onclick="switchKmbModule('upload')" data-kmb-perm="upload_archive" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-plus me-1"></i> Tambah Bukti Tayang</button>
+                <button onclick="openUploadFromKmbBukti()" data-kmb-perm="upload_archive" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-plus me-1"></i> Tambah Bukti Tayang</button>
             </div>
         </div>
+        <div id="kmb-bukti-folder-bar" class="d-none px-3 py-2 bg-light border-bottom d-flex flex-wrap align-items-center gap-2 small"></div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0 small">
@@ -585,6 +586,132 @@
                     <div class="col-md-3"><button type="submit" class="btn btn-tvri-red btn-sm w-100 fw-bold">Masuk Jabatan</button></div>
                 </form>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Edit Arsip KMB -->
+<div class="modal fade" id="modalKmbEdit" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-navy text-white">
+                <h6 id="kmb-edit-modal-title" class="modal-title fw-bold"><i class="fas fa-pen me-2 text-warning"></i>Edit Arsip KMB</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="form-kmb-edit" onsubmit="handleUpdateKmbArchive(event)">
+                <div class="modal-body small">
+                    <input type="hidden" id="ked-id">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold">Judul Produksi / Kegiatan KMB *</label>
+                            <input type="text" id="ked-title" required class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Kategori Arsip</label>
+                            <select id="ked-cat" class="form-select form-select-sm"></select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Jenis Media *</label>
+                            <select id="ked-media-type" required class="form-select form-select-sm">
+                                @foreach($mediaTypes as $k => $lbl)
+                                    <option value="{{ $k }}">{{ $lbl }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Seksi Koleksi *</label>
+                            <select id="ked-section" required class="form-select form-select-sm">
+                                @foreach($sectionsList as $k => $lbl)
+                                    <option value="{{ $k }}">{{ $lbl }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Status Arsip</label>
+                            <select id="ked-status" class="form-select form-select-sm">
+                                @foreach($statusesList as $k => $lbl)
+                                    <option value="{{ $k }}">{{ $lbl }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Target Platform Digital</label>
+                            <input type="text" id="ked-platform" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tanggal Kegiatan *</label>
+                            <input type="date" id="ked-activity-date" required class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tanggal Produksi</label>
+                            <input type="date" id="ked-prod-date" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tanggal Publikasi</label>
+                            <input type="date" id="ked-pub-date" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Produser KMB *</label>
+                            <input type="text" id="ked-producer" required class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Tim Produksi</label>
+                            <input type="text" id="ked-team" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Kamerawan</label>
+                            <input type="text" id="ked-cameraman" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Editor</label>
+                            <input type="text" id="ked-editor" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Narasumber / Kreator</label>
+                            <input type="text" id="ked-source" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Lokasi Kegiatan</label>
+                            <input type="text" id="ked-location" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-semibold">Durasi</label>
+                            <input type="text" id="ked-duration" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-semibold">Format File</label>
+                            <input type="text" id="ked-format" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Ganti File Media (Opsional)</label>
+                            <input type="file" id="ked-media-file" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Tautan Media Eksternal</label>
+                            <input type="text" id="ked-external-url" class="form-control form-control-sm" placeholder="https://...">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Ganti Thumbnail (Upload Gambar atau URL)</label>
+                            <div class="input-group input-group-sm">
+                                <input type="file" id="ked-thumb-file" accept="image/*" class="form-control">
+                                <input type="url" id="ked-thumb-url" class="form-control" placeholder="atau https://...">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Kata Kunci</label>
+                            <input type="text" id="ked-keywords" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Deskripsi Produksi / Kegiatan *</label>
+                            <textarea id="ked-desc" required rows="3" class="form-control form-control-sm"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" id="btn-kmb-edit-submit" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-save me-1"></i> Simpan Perubahan</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

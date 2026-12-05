@@ -164,10 +164,11 @@
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <input type="text" id="prm-collection-search" oninput="renderPromoCollection()" class="form-control form-control-sm" style="width:220px;" placeholder="Filter judul / kampanye / kode...">
-                <button onclick="switchPromoModule('upload')" data-promo-perm="upload_archive" class="btn btn-sm btn-tvri-navy"><i class="fas fa-plus me-1"></i> Upload Materi</button>
+                <button onclick="openUploadFromPromoCollection()" data-promo-perm="upload_archive" class="btn btn-sm btn-tvri-navy"><i class="fas fa-plus me-1"></i> Upload Materi</button>
             </div>
         </div>
         <div class="card-body">
+            <div id="prm-collection-folder-bar" class="d-none mb-3 px-3 py-2 rounded-3 bg-light border d-flex flex-wrap align-items-center gap-2 small"></div>
             <div id="prm-collection-grid" class="row g-3"></div>
         </div>
     </div>
@@ -248,7 +249,7 @@
                 <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
                     <div>
                         <h6 id="prm-folder-title" class="mb-0 fw-bold text-navy"><i class="fas fa-folder-open text-warning me-2"></i>Semua Folder Arsip Promo</h6>
-                        <small id="prm-folder-path" class="text-muted font-monospace">/promo/2026</small>
+                        <small id="prm-folder-path" class="text-muted font-monospace">/promo/{{ now()->format('Y') }}</small>
                     </div>
                     <span id="prm-folder-count" class="badge text-bg-primary">0 berkas</span>
                 </div>

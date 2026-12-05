@@ -44,12 +44,17 @@ class Archive extends Model
      */
     public function toFrontendArray(): array
     {
+        $img = (string) ($this->img ?? '');
+        if ($img !== '' && str_starts_with($img, '/storage/')) {
+            $img = rtrim((string) request()->getBaseUrl(), '/') . $img;
+        }
+
         return [
             'id' => $this->code,
             'dbId' => $this->id,
             'title' => $this->title,
             'desc' => $this->desc,
-            'img' => $this->img,
+            'img' => $img,
             'duration' => $this->duration,
             'category' => $this->category,
             'badge' => $this->badge,

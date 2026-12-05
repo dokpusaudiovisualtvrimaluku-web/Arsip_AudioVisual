@@ -379,8 +379,11 @@
                             <div class="absolute top-2 left-2 ${escapeHTML(item.badgeColor)} text-white text-[9px] font-bold px-1.5 py-0.5 rounded uppercase shadow-sm">${escapeHTML(item.badge)}</div>
                         </div>
                         <div class="p-4 flex flex-col flex-1">
-                            <div class="flex items-center text-[9px] text-tvri-blue font-bold uppercase tracking-wider mb-2">
+                            <div class="flex items-center justify-between gap-2 text-[9px] text-tvri-blue font-bold uppercase tracking-wider mb-2">
                                 <span><i class="fas fa-video mr-1"></i> ${escapeHTML(item.category)}</span>
+                                <button type="button" onclick="event.stopPropagation(); openAdminModal('${escapeHTML(item.id)}')" class="text-slate-500 hover:text-tvri-blue bg-slate-100 hover:bg-blue-50 border border-slate-200 px-2 py-0.5 rounded transition-colors normal-case font-bold" title="Edit Media">
+                                    <i class="fas fa-pen mr-1"></i>Edit
+                                </button>
                             </div>
                             <h3 class="font-extrabold text-sm text-slate-800 group-hover:text-tvri-blue transition-colors line-clamp-2 mb-2 leading-snug">${escapeHTML(item.title)}</h3>
                             <p class="text-[10px] text-slate-500 line-clamp-3 mt-auto leading-relaxed font-medium">${escapeHTML(item.desc)}</p>
