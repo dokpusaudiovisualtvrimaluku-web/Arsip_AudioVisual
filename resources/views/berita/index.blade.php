@@ -219,9 +219,9 @@
                     <button onclick="switchNewsModule('pencarian')" class="btn btn-sm btn-light border d-none d-md-inline-flex align-items-center gap-1" title="Cari Metadata">
                         <i class="fas fa-search text-navy"></i> <span class="small">Cari Arsip</span>
                     </button>
-                    <button onclick="openNewsPdfReport()" class="btn btn-sm btn-tvri-red d-none d-sm-inline-flex align-items-center gap-1">
-                        <i class="fas fa-file-pdf"></i> <span class="small fw-bold">PDF</span>
-                    </button>
+                    <a href="https://drive.google.com/drive/folders/1kMgrZnv6EKxhDc5wMfIetVj4lfy7kDq4" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-red d-none d-sm-inline-flex align-items-center gap-1">
+                        <i class="fas fa-file-pdf"></i> <span class="small fw-bold">Data Digital Berita</span>
+                    </a>
                     <button data-bs-toggle="modal" data-bs-target="#modalNewsSwitchRole" class="btn btn-sm btn-light border d-flex align-items-center gap-2 text-start">
                         <i class="fas fa-user-shield text-navy"></i>
                         <div class="d-none d-md-block lh-1">
