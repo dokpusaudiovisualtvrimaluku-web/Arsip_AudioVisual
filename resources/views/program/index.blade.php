@@ -104,15 +104,7 @@
                 <div class="px-3 pt-3 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-blue-400/80">Alur Produksi &amp; Siaran</div>
                 <button onclick="switchEccModule('perencanaan')" id="nav-ecc-perencanaan" class="ecc-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-blue-200 hover:bg-blue-900/40 hover:text-white transition-all font-medium text-left">
                     <i class="fas fa-clipboard-list w-4 text-center text-blue-300"></i>
-                    <span>Perencanaan</span>
-                </button>
-                <button onclick="switchEccModule('produksi')" id="nav-ecc-produksi" class="ecc-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-blue-200 hover:bg-blue-900/40 hover:text-white transition-all font-medium text-left">
-                    <i class="fas fa-clapperboard w-4 text-center text-amber-400"></i>
-                    <span>Pra Produksi &amp; Produksi</span>
-                </button>
-                <button onclick="switchEccModule('pasca-qc')" id="nav-ecc-pasca-qc" class="ecc-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-blue-200 hover:bg-blue-900/40 hover:text-white transition-all font-medium text-left">
-                    <i class="fas fa-sliders w-4 text-center text-emerald-400"></i>
-                    <span>Pasca Produksi &amp; QC</span>
+                    <span>Produksi Paket Program</span>
                 </button>
                 <button onclick="switchEccModule('penayangan')" id="nav-ecc-penayangan" class="ecc-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-blue-200 hover:bg-blue-900/40 hover:text-white transition-all font-medium text-left">
                     <i class="fas fa-tower-broadcast w-4 text-center text-red-400"></i>
@@ -136,9 +128,13 @@
                     <i class="fas fa-circle-check w-4 text-center text-emerald-400"></i>
                     <span>Bukti Tayang</span>
                 </button>
-                <button onclick="switchEccModule('laporan')" id="nav-ecc-laporan" class="ecc-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-blue-200 hover:bg-blue-900/40 hover:text-white transition-all font-medium text-left">
-                    <i class="fas fa-file-pdf w-4 text-center text-red-400"></i>
-                    <span>Arsip &amp; Laporan</span>
+                <button onclick="switchEccModule('arsip-program')" id="nav-ecc-arsip-program" class="ecc-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-blue-200 hover:bg-blue-900/40 hover:text-white transition-all font-medium text-left">
+                    <i class="fas fa-box-archive w-4 text-center text-amber-400"></i>
+                    <span>Arsip Program</span>
+                </button>
+                <button onclick="openTambahPaketMenu()" id="nav-ecc-tambah-paket" class="ecc-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-blue-200 hover:bg-blue-900/40 hover:text-white transition-all font-medium text-left">
+                    <i class="fas fa-folder-plus w-4 text-center text-cyan-400"></i>
+                    <span>Tambah Paket</span>
                 </button>
                 <button onclick="switchEccModule('kearsipan')" id="nav-ecc-kearsipan" class="ecc-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-blue-200 hover:bg-blue-900/40 hover:text-white transition-all font-medium text-left">
                     <i class="fas fa-folder-tree w-4 text-center text-purple-300"></i>

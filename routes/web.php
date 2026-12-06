@@ -74,6 +74,14 @@ Route::middleware('auth')->prefix('api')->name('api.')->group(function () {
         Route::post('/documents', [ProgramEccController::class, 'storeDocument'])->name('documents.store');
         Route::delete('/documents/{document}', [ProgramEccController::class, 'destroyDocument'])->name('documents.destroy');
         Route::post('/documents/{document}/verify', [ProgramEccController::class, 'verifyDocumentIntegrity'])->name('documents.verify');
+
+        Route::post('/package-names', [ProgramEccController::class, 'storePackageName'])->name('package-names.store');
+        Route::delete('/package-names/{packageName}', [ProgramEccController::class, 'destroyPackageName'])->name('package-names.destroy');
+
+        Route::post('/packages', [ProgramEccController::class, 'storePackage'])->name('packages.store');
+        Route::post('/packages/{package}', [ProgramEccController::class, 'updatePackage'])->name('packages.update');
+        Route::post('/packages/{package}/verify', [ProgramEccController::class, 'verifyPackageIntegrity'])->name('packages.verify');
+        Route::delete('/packages/{package}', [ProgramEccController::class, 'destroyPackage'])->name('packages.destroy');
     });
 
     // Newsroom Digital Archive API Endpoints (Unit Kerja Berita)

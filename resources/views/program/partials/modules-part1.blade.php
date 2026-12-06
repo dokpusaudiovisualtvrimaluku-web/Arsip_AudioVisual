@@ -189,13 +189,13 @@
     </div>
 </section>
 
-{{-- 3. PERENCANAAN --}}
+{{-- 3. PRODUKSI PAKET PROGRAM --}}
 <section id="mod-perencanaan" class="ecc-module hidden space-y-6">
     <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
             <div>
-                <h3 class="text-base font-bold text-white"><i class="fas fa-clipboard-list text-cyan-400 mr-2"></i>Perencanaan &amp; Master Data Program</h3>
-                <p class="text-xs text-blue-300/80 mt-0.5">Input rencana program baru, perbarui detail produksi, dan kelola target penayangan.</p>
+                <h3 class="text-base font-bold text-white"><i class="fas fa-clipboard-list text-cyan-400 mr-2"></i>Produksi Paket Program</h3>
+                <p class="text-xs text-blue-300/80 mt-0.5">Input rencana program baru, perbarui detail produksi paket program, dan kelola target penayangan.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <input type="text" id="plan-search" oninput="renderPerencanaan()" placeholder="Cari kode / judul program..." class="bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-xs text-white placeholder-blue-400/70 outline-none focus:border-cyan-400 w-52">
@@ -224,56 +224,6 @@
                     </tr>
                 </thead>
                 <tbody id="perencanaan-table-body" class="divide-y divide-blue-900/60 text-blue-100"></tbody>
-            </table>
-        </div>
-    </div>
-</section>
-
-{{-- 4. PRA PRODUKSI & PRODUKSI --}}
-<section id="mod-produksi" class="ecc-module hidden space-y-6">
-    <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-            <div>
-                <h3 class="text-base font-bold text-white"><i class="fas fa-clapperboard text-amber-400 mr-2"></i>Pra Produksi &amp; Produksi</h3>
-                <p class="text-xs text-blue-300/80 mt-0.5">Pengelolaan proses produksi studio/lapangan, kru, naskah, dan eskalasi ke Pasca Produksi.</p>
-            </div>
-            <button data-perm="manage_production" onclick="openProgramModal(null, 'pra_produksi')" class="bg-amber-500 hover:bg-amber-400 text-[#051229] font-bold text-xs px-4 py-2 rounded-lg transition-all shadow-md flex items-center gap-2 self-start">
-                <i class="fas fa-plus"></i> Input Produksi Baru
-            </button>
-        </div>
-
-        <div id="produksi-cards-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
-    </div>
-</section>
-
-{{-- 5. PASCA PRODUKSI & QC --}}
-<section id="mod-pasca-qc" class="ecc-module hidden space-y-6">
-    <div class="bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-            <div>
-                <h3 class="text-base font-bold text-white"><i class="fas fa-sliders text-emerald-400 mr-2"></i>Pasca Produksi &amp; Quality Control (QC)</h3>
-                <p class="text-xs text-blue-300/80 mt-0.5">Pemeriksaan kualitas video, level audio, grafis/subtitle, dan persetujuan layak siar TVRI Maluku.</p>
-            </div>
-            <div class="flex gap-2 text-[11px] font-semibold">
-                <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Lulus QC</span>
-                <span class="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">Revisi</span>
-                <span class="px-2.5 py-1 rounded-full bg-slate-500/20 text-slate-300 border border-slate-500/30">Menunggu</span>
-            </div>
-        </div>
-
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-                <thead class="bg-[#081734] text-[10px] uppercase tracking-wider text-blue-300 border-y border-blue-800/70">
-                    <tr>
-                        <th class="p-3">Program</th>
-                        <th class="p-3">Editor</th>
-                        <th class="p-3">Tahap</th>
-                        <th class="p-3">Status QC</th>
-                        <th class="p-3">Catatan Teknis QC</th>
-                        <th class="p-3 text-right">Tindakan QC</th>
-                    </tr>
-                </thead>
-                <tbody id="qc-table-body" class="divide-y divide-blue-900/60 text-blue-100"></tbody>
             </table>
         </div>
     </div>

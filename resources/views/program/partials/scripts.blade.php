@@ -14,19 +14,21 @@
         evaluationsBase: @json(url('/api/program/evaluations')),
         documentsStore: @json(route('api.program.documents.store')),
         documentsBase: @json(url('/api/program/documents')),
-        reportPdf: @json(route('program.report.pdf')),
+        packageNamesStore: @json(route('api.program.package-names.store')),
+        packageNamesBase: @json(url('/api/program/package-names')),
+        packagesStore: @json(route('api.program.packages.store')),
+        packagesBase: @json(url('/api/program/packages')),
     };
 
     const MODULE_META = {
         'dashboard': ['Dashboard Program', 'Ringkasan seluruh kegiatan Bidang Program & Siaran TVRI Maluku'],
         'monitoring': ['Monitoring ECC', 'Executive Command Center — Monitoring kinerja dan status pipeline program'],
-        'perencanaan': ['Perencanaan Program', 'Input rencana program, pengelolaan anggaran, dan target penayangan'],
-        'produksi': ['Pra Produksi & Produksi', 'Pengelolaan proses produksi studio, lapangan, naskah, dan kru'],
-        'pasca-qc': ['Pasca Produksi & QC', 'Editing, pemeriksaan kualitas siaran, dan persetujuan layak tayang'],
+        'perencanaan': ['Produksi Paket Program', 'Input rencana program, pengelolaan produksi paket, dan target penayangan'],
         'penayangan': ['Penayangan & Jadwal', 'Jadwal siaran MCR, slot penayangan, dan status on-air'],
         'evaluasi': ['Evaluasi Program', 'Evaluasi hasil penayangan, rating/jangkauan, dan rekomendasi'],
         'kalender': ['Kalender Program', 'Kalender terpadu kegiatan produksi dan jadwal penayangan'],
-        'laporan': ['Arsip & Laporan', 'Dokumentasi program dan ekspor laporan resmi format PDF'],
+        'arsip-program': ['Arsip Program', 'Koleksi arsip paket program, master siaran, dan episode Bidang Program TVRI Maluku'],
+        'tambah-paket': ['Tambah Paket Program', 'Kelola daftar nama paket program dan unggah file langsung sesuai nama paket ke Bukti Tayang'],
         'metadata': ['MetaData Program', 'Indeks metadata lengkap program, kru, durasi, dan filter tahun real-time (2024–2045)'],
         'bukti-tayang': ['Bukti Tayang Program', 'Dokumentasi dan verifikasi bukti penayangan siaran Bidang Program TVRI Maluku'],
         'kearsipan': ['Dashboard Kearsipan', 'Monitoring statistik repositori dokumen, foto, dan video program'],
@@ -284,6 +286,43 @@
         if (evalSel) evalSel.innerHTML = options;
         const docSel = document.getElementById('doc-program-id');
         if (docSel) docSel.innerHTML = `<option value="">-- Umum / Bidang Program --</option>${options}`;
+        const pkgSel = document.getElementById('pkg-program-id');
+        if (pkgSel) pkgSel.innerHTML = `<option value="">-- Paket Mandiri Bidang Program --</option>${options}`;
+
+        populatePackageNameSelects();
+    }
+
+    function populatePackageNameSelects() {
+        const pkgNames = ECC_STATE.package_names || [];
+        const optHtml = pkgNames.map(pn => `<option value="${pn.id}">${esc(pn.name)}</option>`).join('');
+
+        const arsipFilter = document.getElementById('arsip-prg-package-name');
+        if (arsipFilter) {
+            const cur = arsipFilter.value || 'all';
+            arsipFilter.innerHTML = `<option value="all">Semua Nama Paket</option>${optHtml}`;
+            arsipFilter.value = cur;
+        }
+
+        const buktiFilter = document.getElementById('ecc-bukti-package');
+        if (buktiFilter) {
+            const cur = buktiFilter.value || 'all';
+            buktiFilter.innerHTML = `<option value="all">Semua Paket</option>${optHtml}`;
+            buktiFilter.value = cur;
+        }
+
+        const schSel = document.getElementById('sch-package-name-id');
+        if (schSel) {
+            const cur = schSel.value || '';
+            schSel.innerHTML = `<option value="">-- Pilih Nama Paket (Opsional) --</option>${optHtml}`;
+            schSel.value = cur;
+        }
+
+        const upSel = document.getElementById('pkg-package-name-id');
+        if (upSel) {
+            const cur = upSel.value || '';
+            upSel.innerHTML = `<option value="">-- Paket Mandiri Bidang Program --</option>${optHtml}`;
+            upSel.value = cur;
+        }
     }
 
     function renderAllEcc() {
@@ -293,12 +332,11 @@
         renderDashboardProgram();
         renderMonitoringEcc();
         renderPerencanaan();
-        renderProduksi();
-        renderPascaQc();
         renderPenayangan();
         renderEvaluasi();
         renderKalender();
-        renderLaporanPreview();
+        renderArsipProgram();
+        renderTambahPaketTable();
         renderEccMetadata();
         renderEccBuktiTayang();
         renderDashboardKearsipan();
@@ -511,69 +549,6 @@
         `).join('') : `<tr><td colspan="6" class="p-6 text-center text-blue-300">Data program tidak ditemukan.</td></tr>`;
     }
 
-    // 4. PRA PRODUKSI & PRODUKSI
-    function renderProduksi() {
-        const list = (ECC_STATE.programs || []).filter(p => ['perencanaan', 'pra_produksi', 'produksi'].includes(p.stage));
-        const canProd = hasPerm('manage_production');
-        const grid = document.getElementById('produksi-cards-grid');
-        grid.innerHTML = list.length ? list.map(p => `
-            <div class="bg-[#081734] border border-blue-800/80 rounded-xl p-4 space-y-3">
-                <div class="flex items-start justify-between gap-2">
-                    <div>
-                        <span class="text-[10px] font-mono text-cyan-300 font-bold">${esc(p.code)}</span>
-                        <h4 class="text-sm font-bold text-white">${esc(p.title)}</h4>
-                    </div>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${STAGE_BADGES[p.stage] || ''}">${esc(p.stage_label)}</span>
-                </div>
-                <div class="grid grid-cols-2 gap-2 text-[11px] text-blue-200 bg-[#06132b] p-3 rounded-lg border border-blue-900/70">
-                    <div><span class="text-blue-400">Produser:</span> ${esc(p.producer_name)}</div>
-                    <div><span class="text-blue-400">Tgl Produksi:</span> ${esc(p.production_date || '-')}</div>
-                    <div class="col-span-2"><span class="text-blue-400">Lokasi/Studio:</span> ${esc(p.studio_location || '-')}</div>
-                    <div class="col-span-2"><span class="text-blue-400">Kru &amp; Teknis:</span> ${esc(p.crew_notes || '-')}</div>
-                </div>
-                <div class="flex items-center justify-between gap-2 pt-1">
-                    <div class="text-xs font-mono text-amber-300">Progres: ${p.progress}%</div>
-                    ${canProd ? `
-                        <div class="flex flex-wrap gap-1.5">
-                            <button onclick="openProgramModal(${p.id})" class="px-3 py-1.5 rounded-lg bg-blue-600/30 hover:bg-blue-600/50 border border-blue-500/40 text-xs font-semibold text-blue-100">Edit Detail</button>
-                            ${p.stage !== 'produksi' ? `<button onclick="advanceStage(${p.id}, 'produksi', 60)" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#051229] text-xs font-bold">Mulai Produksi</button>` : ''}
-                            <button onclick="advanceStage(${p.id}, 'pasca_produksi', 80)" class="px-3 py-1.5 rounded-lg bg-purple-500 hover:bg-purple-400 text-white text-xs font-bold">Kirim ke Pasca &amp; QC</button>
-                        </div>
-                    ` : `<span class="text-[10px] text-blue-400">Akses baca saja</span>`}
-                </div>
-            </div>
-        `).join('') : `<div class="col-span-full text-center py-8 text-xs text-blue-300">Seluruh program telah memasuki tahap pasca produksi atau selesai tayang.</div>`;
-    }
-
-    // 5. PASCA PRODUKSI & QC
-    function renderPascaQc() {
-        const list = ECC_STATE.programs || [];
-        const canQc = hasPerm('manage_qc');
-        const tbody = document.getElementById('qc-table-body');
-        tbody.innerHTML = list.map(p => {
-            const qcBadge = p.qc_status === 'lulus'
-                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                : p.qc_status === 'revisi'
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                    : 'bg-slate-500/20 text-slate-300 border-slate-500/40';
-            return `
-                <tr class="hover:bg-blue-900/30">
-                    <td class="p-3">
-                        <div class="font-bold text-white">${esc(p.title)}</div>
-                        <div class="text-[10px] font-mono text-cyan-300">${esc(p.code)} • ${p.progress}%</div>
-                    </td>
-                    <td class="p-3 text-blue-200">${esc(p.editor_name || 'Belum ditugaskan')}</td>
-                    <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${STAGE_BADGES[p.stage] || ''}">${esc(p.stage_label)}</span></td>
-                    <td class="p-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${qcBadge}">${esc(p.qc_status)}</span></td>
-                    <td class="p-3 text-blue-200 max-w-xs">${esc(p.qc_notes || 'Belum ada catatan QC.')}</td>
-                    <td class="p-3 text-right">
-                        ${canQc ? `<button onclick="openQcModal(${p.id})" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/40 border border-emerald-400/40 text-emerald-200 text-xs font-bold"><i class="fas fa-check-to-slot mr-1"></i> Update QC</button>` : `<span class="text-[10px] text-blue-400">Read-Only</span>`}
-                    </td>
-                </tr>
-            `;
-        }).join('');
-    }
-
     // 6. PENAYANGAN & JADWAL
     function renderPenayangan() {
         const list = ECC_STATE.schedules || [];
@@ -740,33 +715,527 @@
         }).join('') : `<p class="text-xs text-blue-300 text-center py-6">Tidak ada agenda di bulan ini.</p>`;
     }
 
-    // 9. ARSIP & LAPORAN
-    function renderLaporanPreview() {
-        const stage = document.getElementById('report-filter-stage')?.value || 'all';
-        const cat = document.getElementById('report-filter-category')?.value || 'all';
-        let list = ECC_STATE.programs || [];
-        if (stage !== 'all') list = list.filter(p => p.stage === stage);
-        if (cat !== 'all') list = list.filter(p => p.category === cat);
+    // 9. ARSIP PROGRAM & TAMBAH PAKET (SINKRON BUKTI TAYANG)
+    const PACKAGE_STATUS_BADGES = {
+        tersedia: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+        siap_tayang: 'bg-blue-500/20 text-blue-200 border-blue-500/40',
+        sudah_tayang: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+        revisi: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+    };
 
-        document.getElementById('report-preview-count').textContent = `${list.length} Program`;
-        document.getElementById('laporan-table-body').innerHTML = list.length ? list.map(p => `
-            <tr class="hover:bg-blue-900/30">
-                <td class="p-3 font-mono text-cyan-300 font-bold">${esc(p.code)}</td>
-                <td class="p-3 font-bold text-white">${esc(p.title)}</td>
-                <td class="p-3 text-blue-200">${esc(p.category)}</td>
-                <td class="p-3 text-blue-200">${esc(p.producer_name)}</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${STAGE_BADGES[p.stage] || ''}">${esc(p.stage_label)}</span></td>
-                <td class="p-3 uppercase text-[10px] font-bold text-blue-200">${esc(p.qc_status)}</td>
-                <td class="p-3 text-right font-mono text-cyan-300">${p.progress}%</td>
-            </tr>
-        `).join('') : `<tr><td colspan="7" class="p-6 text-center text-blue-300">Tidak ada data untuk filter laporan ini.</td></tr>`;
+    function renderArsipPackageFolders(activePkgId) {
+        const container = document.getElementById('arsip-package-folders');
+        if (!container) return;
+        const pkgNames = ECC_STATE.package_names || [];
+        const allPackages = ECC_STATE.packages || [];
+
+        const isAll = !activePkgId || activePkgId === 'all';
+        const activePn = !isAll ? pkgNames.find(pn => String(pn.id) === String(activePkgId)) : null;
+
+        const pathEl = document.getElementById('arsip-folder-active-path');
+        if (pathEl) {
+            pathEl.textContent = activePn ? (activePn.folder_path || `/Arsip Program/${activePn.name}`) : '/Arsip Program/Semua Paket';
+        }
+
+        const quickEl = document.getElementById('arsip-folder-quick-action');
+        if (quickEl) {
+            quickEl.innerHTML = activePn
+                ? `<button onclick="openUploadForPackage(${activePn.id})" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-[11px] shadow transition-colors"><i class="fas fa-cloud-arrow-up"></i> Upload ke ${esc(activePn.name)}</button>`
+                : `<span class="text-[10px] text-blue-300/80">Klik folder untuk membuka &amp; mengarsipkan sesuai paket</span>`;
+        }
+
+        const allBtn = `
+            <button type="button" onclick="selectArsipPackageFolder('all')" class="text-left p-2.5 rounded-lg border transition-all flex items-center gap-2.5 ${isAll ? 'bg-cyan-500/15 border-cyan-400 text-white shadow' : 'bg-[#071633] border-blue-800/80 text-blue-200 hover:border-cyan-500/60'}">
+                <div class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center text-cyan-300 shrink-0">
+                    <i class="fas fa-folder-open text-sm"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="text-xs font-bold truncate">Semua Paket</div>
+                    <div class="text-[10px] text-blue-300">${allPackages.length} arsip</div>
+                </div>
+            </button>
+        `;
+
+        const folderCards = pkgNames.map(pn => {
+            const count = allPackages.filter(p => String(p.program_package_name_id || '') === String(pn.id)).length;
+            const isActive = String(activePkgId) === String(pn.id);
+            const color = pn.color || '#0b3b75';
+            return `
+                <button type="button" onclick="selectArsipPackageFolder(${pn.id})" class="text-left p-2.5 rounded-lg border transition-all flex items-center gap-2.5 ${isActive ? 'bg-cyan-500/15 border-cyan-400 text-white shadow' : 'bg-[#071633] border-blue-800/80 text-blue-200 hover:border-cyan-500/60'}">
+                    <div class="w-8 h-8 rounded-lg border border-white/15 flex items-center justify-center shrink-0" style="background:${esc(color)}26; color:${esc(color)}">
+                        <i class="fas ${isActive ? 'fa-folder-open' : 'fa-folder'} text-sm" style="color:${esc(color)}; filter: brightness(1.45);"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold text-white truncate" title="${esc(pn.name)}">${esc(pn.name)}</div>
+                        <div class="text-[10px] text-cyan-300">${count} arsip</div>
+                    </div>
+                </button>
+            `;
+        }).join('');
+
+        container.innerHTML = allBtn + folderCards;
     }
 
-    function openPdfReport() {
-        const stage = document.getElementById('report-filter-stage')?.value || 'all';
-        const cat = document.getElementById('report-filter-category')?.value || 'all';
-        const url = `${ECC_ROUTES.reportPdf}?stage=${encodeURIComponent(stage)}&category=${encodeURIComponent(cat)}`;
-        window.open(url, '_blank');
+    function selectArsipPackageFolder(pkgId) {
+        const sel = document.getElementById('arsip-prg-package-name');
+        if (sel) sel.value = String(pkgId);
+        renderArsipProgram();
+    }
+
+    function openPackageFolderInArsip(pkgId) {
+        const sel = document.getElementById('arsip-prg-package-name');
+        if (sel) sel.value = String(pkgId);
+        switchEccModule('arsip-program');
+        renderArsipProgram();
+    }
+
+    function renderArsipProgram() {
+        const allPackages = ECC_STATE.packages || [];
+        const q = (document.getElementById('arsip-prg-search')?.value || '').trim().toLowerCase();
+        const pkgNameId = document.getElementById('arsip-prg-package-name')?.value || 'all';
+        const cat = document.getElementById('arsip-prg-category')?.value || 'all';
+        const ptype = document.getElementById('arsip-prg-type')?.value || 'all';
+        const yr = document.getElementById('arsip-prg-year')?.value || 'all';
+
+        renderArsipPackageFolders(pkgNameId);
+
+        const totalEl = document.getElementById('pkg-kpi-total');
+        const readyEl = document.getElementById('pkg-kpi-ready');
+        const availEl = document.getElementById('pkg-kpi-available');
+        const sizeEl = document.getElementById('pkg-kpi-size');
+        if (totalEl) totalEl.textContent = allPackages.length;
+        if (readyEl) readyEl.textContent = allPackages.filter(p => p.status === 'siap_tayang' || p.status === 'sudah_tayang').length;
+        if (availEl) availEl.textContent = allPackages.filter(p => p.status === 'tersedia').length;
+        if (sizeEl) sizeEl.textContent = formatBytes(allPackages.reduce((acc, p) => acc + Number(p.file_size || 0), 0));
+
+        let list = allPackages;
+        if (pkgNameId !== 'all') list = list.filter(p => String(p.program_package_name_id || '') === String(pkgNameId));
+        if (cat !== 'all') list = list.filter(p => p.category === cat);
+        if (ptype !== 'all') list = list.filter(p => p.package_type === ptype);
+        if (yr !== 'all') {
+            list = list.filter(p => {
+                const yB = extractEccYear(p.broadcast_date);
+                const yP = extractEccYear(p.production_date);
+                const yC = extractEccYear(p.created_at);
+                return yB === yr || yP === yr || yC === yr;
+            });
+        }
+        if (q) {
+            list = list.filter(p => (
+                (p.package_code || '') + ' ' +
+                (p.package_name || '') + ' ' +
+                (p.title || '') + ' ' +
+                (p.program_title || '') + ' ' +
+                (p.episode_info || '') + ' ' +
+                (p.category || '') + ' ' +
+                (p.package_type || '') + ' ' +
+                (p.producer_name || '') + ' ' +
+                (p.editor_name || '')
+            ).toLowerCase().includes(q));
+        }
+
+        const canEdit = hasPerm('manage_planning') || hasPerm('manage_production');
+        const canDel = hasPerm('delete_records');
+        const tbody = document.getElementById('arsip-program-tbody');
+        if (!tbody) return;
+
+        tbody.innerHTML = list.length ? list.map(p => `
+            <tr class="hover:bg-blue-900/30 transition-colors">
+                <td class="p-3">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="font-mono text-[10px] text-amber-300 font-bold">${esc(p.package_code)} • ${esc(p.classification_code || 'PR.03')}</span>
+                        ${p.package_name ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#081734] border border-blue-700/80 text-white"><span class="w-2 h-2 rounded-sm inline-block" style="background:${esc(p.package_color || '#0b3b75')}"></span>${esc(p.package_name)}</span>` : ''}
+                    </div>
+                    <div class="font-bold text-white mt-0.5">${esc(p.title)}</div>
+                    <div class="text-[10px] text-blue-300 mt-0.5">${esc(p.program_title)}</div>
+                </td>
+                <td class="p-3">
+                    <div class="text-white font-semibold">${esc(p.category)}</div>
+                    <div class="text-[10px] text-cyan-300">${esc(p.package_type)}</div>
+                </td>
+                <td class="p-3">
+                    <div class="text-white">${esc(p.episode_info || '-')}</div>
+                    <div class="text-[10px] text-blue-300">${esc(p.duration || '-')} • ${esc(p.format_file || '-')}</div>
+                </td>
+                <td class="p-3">
+                    <div class="text-white">${esc(p.producer_name)}</div>
+                    <div class="text-[10px] font-mono text-blue-300">Prod: ${esc(p.production_date || '-')} | Tayang: ${esc(p.broadcast_date || '-')}</div>
+                </td>
+                <td class="p-3">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${PACKAGE_STATUS_BADGES[p.status] || 'bg-slate-500/20 text-slate-200 border-slate-500/40'}">${esc(p.status_label)}</span>
+                    <div class="text-[10px] text-blue-300 mt-1">${esc(p.security_classification_label || 'Biasa')} • ${esc(p.final_disposition_label || 'Permanen')}</div>
+                </td>
+                <td class="p-3 text-right whitespace-nowrap">
+                    <button onclick="openPackageDetail(${p.id})" class="px-2.5 py-1 rounded bg-slate-500/20 hover:bg-slate-500/40 text-blue-200 border border-blue-500/30 mr-1" title="Detail Paket"><i class="fas fa-eye"></i></button>
+                    ${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="inline-block px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-300 border border-cyan-500/30 mr-1" title="Buka / Unduh Paket"><i class="fas fa-external-link-alt"></i></a>` : ''}
+                    <button onclick="verifyProgramPackage(${p.id})" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 border border-emerald-500/30 mr-1" title="Verifikasi SHA-256"><i class="fas fa-fingerprint"></i></button>
+                    ${canEdit ? `<button onclick="editProgramPackage(${p.id})" class="px-2.5 py-1 rounded bg-blue-500/20 hover:bg-blue-500/40 text-cyan-300 border border-blue-500/30 mr-1" title="Edit Paket"><i class="fas fa-pen"></i></button>` : ''}
+                    ${canDel ? `<button onclick="deleteProgramPackage(${p.id})" class="px-2.5 py-1 rounded bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30" title="Hapus Paket"><i class="fas fa-trash"></i></button>` : ''}
+                </td>
+            </tr>
+        `).join('') : `<tr><td colspan="6" class="p-6 text-center text-blue-300">Belum ada data paket pada Arsip Program untuk filter ini.</td></tr>`;
+    }
+
+    function renderTambahPaketTable() {
+        const list = ECC_STATE.package_names || [];
+        const badge = document.getElementById('pkg-names-count-badge');
+        if (badge) badge.textContent = `${list.length} Paket`;
+
+        const canDel = hasPerm('delete_records');
+        const tbody = document.getElementById('pkg-names-tbody');
+        if (!tbody) return;
+
+        tbody.innerHTML = list.length ? list.map((pn, idx) => {
+            const num = String(idx + 1).padStart(2, '0');
+            return `
+                <tr class="hover:bg-blue-900/30 transition-colors">
+                    <td class="p-3 font-mono text-blue-300 font-semibold">${num}</td>
+                    <td class="p-3">
+                        <button type="button" onclick="openPackageFolderInArsip(${pn.id})" class="flex items-center gap-2.5 text-left group" title="Buka folder ${esc(pn.name)} di Arsip Program">
+                            <span class="w-4 h-4 rounded shrink-0 border border-white/20 shadow-sm" style="background:${esc(pn.color || '#0b3b75')}"></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-cyan-300 transition-colors">${esc(pn.name)}</div>
+                                <div class="text-[10px] font-mono text-blue-300/80"><i class="fas fa-folder text-amber-400/80 mr-1"></i>${esc(pn.folder_path || '/Arsip Program/' + pn.name)}</div>
+                            </div>
+                        </button>
+                    </td>
+                    <td class="p-3 text-blue-200 max-w-xs">${esc(pn.description || '-')}</td>
+                    <td class="p-3 text-center">
+                        <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#081734] border border-blue-700/80 text-cyan-300">${pn.archives_count ?? 0} arsip</span>
+                    </td>
+                    <td class="p-3 text-right whitespace-nowrap">
+                        <button onclick="openUploadForPackage(${pn.id})" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-[11px] shadow transition-colors mr-1" title="Upload file sesuai paket ${esc(pn.name)} dan sinkronkan ke Bukti Tayang">
+                            <i class="fas fa-cloud-arrow-up"></i> Upload
+                        </button>
+                        ${canDel ? `<button onclick="deletePackageName(${pn.id})" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/35 text-red-300 border border-red-500/30 transition-colors" title="Hapus Nama Paket"><i class="fas fa-trash"></i></button>` : ''}
+                    </td>
+                </tr>
+            `;
+        }).join('') : `<tr><td colspan="5" class="p-6 text-center text-blue-300">Belum ada nama paket program. Tambahkan nama paket di form sebelah kiri.</td></tr>`;
+    }
+
+    function openTambahPaketMenu() {
+        switchEccModule('tambah-paket');
+    }
+
+    async function handleCreatePackageName(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btn-submit-pkg-name');
+        btn.disabled = true;
+        try {
+            const payload = {
+                name: document.getElementById('pkg-name-input').value.trim(),
+                color: document.getElementById('pkg-name-color').value || '#0b3b75',
+                description: document.getElementById('pkg-name-desc').value.trim() || null,
+            };
+            const res = await fetch(ECC_ROUTES.packageNamesStore, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': getCsrf() },
+                body: JSON.stringify(payload),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal menyimpan nama paket.');
+
+            ECC_STATE.package_names = json.package_names || [...(ECC_STATE.package_names || []), json.package_name];
+            document.getElementById('form-package-name').reset();
+            document.getElementById('pkg-name-color').value = '#0b3b75';
+            populatePackageNameSelects();
+            renderTambahPaketTable();
+            renderArsipProgram();
+            renderEccBuktiTayang();
+            showEccToast(json.message, 'success');
+        } catch (err) {
+            showEccToast(err.message, 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function deletePackageName(id) {
+        const pn = (ECC_STATE.package_names || []).find(item => item.id === id);
+        if (!confirm(`Hapus nama paket "${pn ? pn.name : ''}" dari daftar?`)) return;
+        try {
+            const res = await fetch(`${ECC_ROUTES.packageNamesBase}/${id}`, {
+                method: 'DELETE',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCsrf() },
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal menghapus nama paket.');
+            ECC_STATE.package_names = json.package_names || (ECC_STATE.package_names || []).filter(item => item.id !== id);
+            populatePackageNameSelects();
+            renderTambahPaketTable();
+            renderArsipProgram();
+            renderEccBuktiTayang();
+            showEccToast(json.message, 'info');
+        } catch (err) {
+            showEccToast(err.message, 'error');
+        }
+    }
+
+    function openUploadForPackage(packageNameId = null) {
+        resetPackageForm();
+        const today = new Date().toISOString().slice(0, 10);
+        document.getElementById('pkg-prod-date').value = today;
+        document.getElementById('pkg-broadcast-date').value = today;
+        document.getElementById('pkg-sync-bukti-box').classList.remove('hidden');
+        document.getElementById('pkg-sync-bukti').checked = true;
+
+        if (packageNameId) {
+            const pn = (ECC_STATE.package_names || []).find(item => item.id === Number(packageNameId));
+            if (pn) {
+                document.getElementById('pkg-package-name-id').value = pn.id;
+                document.getElementById('pkg-title').value = `${pn.name} — `;
+                document.getElementById('modal-upload-pkg-title').textContent = `Upload File Paket: ${pn.name}`;
+                document.getElementById('modal-upload-pkg-swatch').style.background = pn.color || '#0b3b75';
+            }
+        }
+        openModal('modal-upload-paket');
+    }
+
+    function onUploadModalPackageChange() {
+        const selId = document.getElementById('pkg-package-name-id')?.value;
+        const pn = (ECC_STATE.package_names || []).find(item => String(item.id) === String(selId));
+        if (pn) {
+            document.getElementById('modal-upload-pkg-title').textContent = `Upload File Paket: ${pn.name}`;
+            document.getElementById('modal-upload-pkg-swatch').style.background = pn.color || '#0b3b75';
+            const titleEl = document.getElementById('pkg-title');
+            if (titleEl && (!titleEl.value.trim() || titleEl.value.trim().endsWith('—'))) {
+                titleEl.value = `${pn.name} — `;
+            }
+        } else {
+            document.getElementById('modal-upload-pkg-title').textContent = 'Upload File Paket Program';
+            document.getElementById('modal-upload-pkg-swatch').style.background = '#22d3ee';
+        }
+    }
+
+    function resetPackageForm() {
+        const form = document.getElementById('form-program-package');
+        if (form) form.reset();
+        const idEl = document.getElementById('pkg-id');
+        if (idEl) idEl.value = '';
+        const titleEl = document.getElementById('modal-upload-pkg-title');
+        if (titleEl) titleEl.textContent = 'Upload File Paket Program';
+        const swatch = document.getElementById('modal-upload-pkg-swatch');
+        if (swatch) swatch.style.background = '#22d3ee';
+        const btnLbl = document.getElementById('btn-submit-pkg-label');
+        if (btnLbl) btnLbl.textContent = 'Upload & Sinkronkan';
+    }
+
+    function editProgramPackage(id) {
+        const p = (ECC_STATE.packages || []).find(item => item.id === id);
+        if (!p) return;
+        resetPackageForm();
+        document.getElementById('pkg-id').value = p.id;
+        document.getElementById('pkg-package-name-id').value = p.program_package_name_id || '';
+        document.getElementById('pkg-title').value = p.title || '';
+        document.getElementById('pkg-program-id').value = p.broadcast_program_id || '';
+        document.getElementById('pkg-category').value = p.category || 'Full Tayangan';
+        document.getElementById('pkg-type').value = p.package_type || 'Paket Siaran';
+        document.getElementById('pkg-episode').value = p.episode_info || '';
+        document.getElementById('pkg-duration').value = p.duration || '';
+        document.getElementById('pkg-status').value = p.status || 'tersedia';
+        document.getElementById('pkg-producer').value = p.producer_name || '';
+        document.getElementById('pkg-editor').value = p.editor_name || '';
+        document.getElementById('pkg-prod-date').value = p.production_date || '';
+        document.getElementById('pkg-broadcast-date').value = p.broadcast_date || '';
+        document.getElementById('pkg-format').value = p.format_file || 'MP4 / HD 1080p';
+        document.getElementById('pkg-classification-code').value = p.classification_code || '';
+        document.getElementById('pkg-external-url').value = p.external_url || '';
+        document.getElementById('pkg-security-class').value = p.security_classification || 'biasa';
+        document.getElementById('pkg-retention-active').value = p.active_retention_years ?? 2;
+        document.getElementById('pkg-retention-inactive').value = p.inactive_retention_years ?? 3;
+        document.getElementById('pkg-final-disposition').value = p.final_disposition || 'permanen';
+        document.getElementById('pkg-copyright').value = p.copyright_license || 'Hak Cipta LPP TVRI Stasiun Maluku';
+        document.getElementById('pkg-notes').value = p.notes || '';
+        document.getElementById('pkg-sync-bukti-box').classList.add('hidden');
+        document.getElementById('pkg-sync-bukti').checked = false;
+
+        document.getElementById('modal-upload-pkg-title').textContent = `Edit Paket — ${p.package_code}`;
+        document.getElementById('modal-upload-pkg-swatch').style.background = p.package_color || '#f59e0b';
+        document.getElementById('btn-submit-pkg-label').textContent = 'Perbarui Paket Program';
+
+        openModal('modal-upload-paket');
+    }
+
+    function openPackageDetail(id) {
+        const p = (ECC_STATE.packages || []).find(item => item.id === id);
+        if (!p) return;
+        document.getElementById('modal-pkg-detail-title').textContent = `Detail Paket — ${p.package_code}`;
+        document.getElementById('modal-pkg-detail-body').innerHTML = `
+            <div class="p-3.5 rounded-xl bg-[#081734] border border-blue-800/80">
+                <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono text-[11px] font-bold text-amber-300">${esc(p.package_code)} • ${esc(p.classification_code || 'PR.03')}</span>
+                        ${p.package_name ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#071633] border border-blue-700/80 text-white"><span class="w-2 h-2 rounded-sm" style="background:${esc(p.package_color || '#0b3b75')}"></span>${esc(p.package_name)}</span>` : ''}
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${PACKAGE_STATUS_BADGES[p.status] || ''}">${esc(p.status_label)}</span>
+                </div>
+                <h4 class="text-sm font-bold text-white">${esc(p.title)}</h4>
+                <p class="text-[11px] text-cyan-300 mt-1">${esc(p.program_title)}</p>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="p-3 rounded-lg bg-[#071633] border border-blue-900/70">
+                    <div class="text-[10px] uppercase text-blue-400 font-bold">Kategori &amp; Jenis</div>
+                    <div class="font-semibold text-white mt-0.5">${esc(p.category)} — ${esc(p.package_type)}</div>
+                </div>
+                <div class="p-3 rounded-lg bg-[#071633] border border-blue-900/70">
+                    <div class="text-[10px] uppercase text-blue-400 font-bold">Episode &amp; Durasi</div>
+                    <div class="font-semibold text-white mt-0.5">${esc(p.episode_info || '-')} (${esc(p.duration || '-')})</div>
+                </div>
+                <div class="p-3 rounded-lg bg-[#071633] border border-blue-900/70">
+                    <div class="text-[10px] uppercase text-blue-400 font-bold">Produser &amp; Editor</div>
+                    <div class="font-semibold text-white mt-0.5">${esc(p.producer_name)} / ${esc(p.editor_name || '-')}</div>
+                </div>
+                <div class="p-3 rounded-lg bg-[#071633] border border-blue-900/70">
+                    <div class="text-[10px] uppercase text-blue-400 font-bold">Tanggal Produksi / Tayang</div>
+                    <div class="font-mono text-white mt-0.5">${esc(p.production_date || '-')} / ${esc(p.broadcast_date || '-')}</div>
+                </div>
+                <div class="p-3 rounded-lg bg-[#071633] border border-blue-900/70">
+                    <div class="text-[10px] uppercase text-blue-400 font-bold">Format &amp; Berkas</div>
+                    <div class="font-semibold text-white mt-0.5">${esc(p.format_file || '-')}</div>
+                    <div class="text-[10px] text-blue-300 truncate">${esc(p.file_name || 'Tanpa file')} (${formatBytes(p.file_size)})</div>
+                </div>
+                <div class="p-3 rounded-lg bg-[#071633] border border-blue-900/70">
+                    <div class="text-[10px] uppercase text-blue-400 font-bold">Kearsipan &amp; JRA</div>
+                    <div class="font-semibold text-white mt-0.5">${esc(p.security_classification_label || 'Biasa')} • ${esc(p.final_disposition_label || 'Permanen')}</div>
+                    <div class="text-[10px] text-blue-300">Retensi s/d ${esc(p.retention_until || '-')}</div>
+                </div>
+            </div>
+            ${p.file_checksum_short ? `<div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 font-mono text-[10px] text-emerald-300"><i class="fas fa-fingerprint mr-1"></i> SHA-256: ${esc(p.file_checksum)}</div>` : ''}
+            <div class="p-3 rounded-lg bg-[#071633] border border-blue-900/70">
+                <div class="text-[10px] uppercase text-blue-400 font-bold mb-1">Sinopsis / Catatan Paket</div>
+                <p class="text-blue-100 leading-relaxed">${esc(p.notes || 'Tidak ada catatan tambahan.')}</p>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-blue-800/70">
+                ${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-[#051229] font-bold"><i class="fas fa-external-link-alt mr-1"></i> Buka / Unduh Paket</a>` : ''}
+                <button type="button" onclick="closeModal('modal-package-detail')" class="px-4 py-2 rounded-lg border border-blue-700 text-blue-200 hover:bg-blue-900/50">Tutup</button>
+            </div>
+        `;
+        openModal('modal-package-detail');
+    }
+
+    async function handleSaveProgramPackage(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btn-submit-pkg');
+        btn.disabled = true;
+
+        const id = document.getElementById('pkg-id').value;
+        const formData = new FormData();
+        const pkgNameId = document.getElementById('pkg-package-name-id')?.value;
+        if (pkgNameId) formData.append('program_package_name_id', pkgNameId);
+        const prgId = document.getElementById('pkg-program-id').value;
+        if (prgId) formData.append('broadcast_program_id', prgId);
+        formData.append('title', document.getElementById('pkg-title').value.trim());
+        formData.append('category', document.getElementById('pkg-category').value);
+        formData.append('package_type', document.getElementById('pkg-type').value);
+        formData.append('episode_info', document.getElementById('pkg-episode').value.trim());
+        formData.append('duration', document.getElementById('pkg-duration').value.trim());
+        formData.append('status', document.getElementById('pkg-status').value);
+        formData.append('producer_name', document.getElementById('pkg-producer').value.trim());
+        formData.append('editor_name', document.getElementById('pkg-editor').value.trim());
+        const prodDate = document.getElementById('pkg-prod-date').value;
+        if (prodDate) formData.append('production_date', prodDate);
+        const bcDate = document.getElementById('pkg-broadcast-date').value;
+        if (bcDate) formData.append('broadcast_date', bcDate);
+        formData.append('format_file', document.getElementById('pkg-format').value);
+        formData.append('classification_code', document.getElementById('pkg-classification-code').value.trim());
+        formData.append('security_classification', document.getElementById('pkg-security-class').value);
+        formData.append('active_retention_years', document.getElementById('pkg-retention-active').value || '2');
+        formData.append('inactive_retention_years', document.getElementById('pkg-retention-inactive').value || '3');
+        formData.append('final_disposition', document.getElementById('pkg-final-disposition').value);
+        formData.append('copyright_license', document.getElementById('pkg-copyright').value.trim());
+        const extUrl = document.getElementById('pkg-external-url').value.trim();
+        if (extUrl) formData.append('external_url', extUrl);
+        const notes = document.getElementById('pkg-notes').value.trim();
+        if (notes) formData.append('notes', notes);
+
+        if (!id && document.getElementById('pkg-sync-bukti')?.checked) {
+            formData.append('sync_bukti_tayang', '1');
+            formData.append('start_time', document.getElementById('pkg-start-time')?.value || '19:00');
+            formData.append('end_time', document.getElementById('pkg-end-time')?.value || '20:00');
+            formData.append('channel', document.getElementById('pkg-channel')?.value.trim() || 'TVRI Maluku HD');
+            formData.append('slot_type', document.getElementById('pkg-slot-type')?.value || 'Prime Time');
+            formData.append('operator_name', document.getElementById('pkg-operator')?.value.trim() || 'Fajar Tuhuteru');
+            formData.append('schedule_status', document.getElementById('pkg-schedule-status')?.value || 'selesai');
+        }
+
+        const fileInput = document.getElementById('pkg-file');
+        if (fileInput.files && fileInput.files[0]) {
+            formData.append('file', fileInput.files[0]);
+        }
+
+        const url = id ? `${ECC_ROUTES.packagesBase}/${id}` : ECC_ROUTES.packagesStore;
+        try {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCsrf() },
+                body: formData,
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal menyimpan paket program.');
+
+            if (!ECC_STATE.packages) ECC_STATE.packages = [];
+            if (id) {
+                const idx = ECC_STATE.packages.findIndex(p => p.id === Number(id));
+                if (idx >= 0) ECC_STATE.packages[idx] = json.package;
+            } else {
+                ECC_STATE.packages.unshift(json.package);
+            }
+            if (json.created_program && !ECC_STATE.programs.some(p => p.id === json.created_program.id)) {
+                ECC_STATE.programs.unshift(json.created_program);
+            }
+            if (json.schedule) {
+                ECC_STATE.schedules.unshift(json.schedule);
+            }
+            if (json.package_names) {
+                ECC_STATE.package_names = json.package_names;
+            }
+            ECC_STATE.analytics = json.analytics;
+            closeModal('modal-upload-paket');
+            resetPackageForm();
+            renderAllEcc();
+            showEccToast(json.message, 'success');
+        } catch (err) {
+            showEccToast(err.message, 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function verifyProgramPackage(id) {
+        try {
+            const res = await fetch(`${ECC_ROUTES.packagesBase}/${id}/verify`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCsrf() },
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal memverifikasi integritas paket.');
+            const idx = (ECC_STATE.packages || []).findIndex(p => p.id === id);
+            if (idx >= 0 && json.package) ECC_STATE.packages[idx] = json.package;
+            renderAllEcc();
+            showEccToast(`Integritas Paket: ${json.verification.label}`, json.verification.status === 'corrupted' || json.verification.status === 'missing' ? 'error' : 'success');
+        } catch (err) {
+            showEccToast(err.message, 'error');
+        }
+    }
+
+    async function deleteProgramPackage(id) {
+        if (!confirm('Hapus paket program ini dari Arsip Program?')) return;
+        try {
+            const res = await fetch(`${ECC_ROUTES.packagesBase}/${id}`, {
+                method: 'DELETE',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCsrf() },
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal menghapus paket program.');
+            ECC_STATE.packages = (ECC_STATE.packages || []).filter(p => p.id !== id);
+            if (json.package_names) ECC_STATE.package_names = json.package_names;
+            ECC_STATE.analytics = json.analytics;
+            renderAllEcc();
+            showEccToast(json.message, 'info');
+        } catch (err) {
+            showEccToast(err.message, 'error');
+        }
     }
 
     // 12. METADATA & 13. BUKTI TAYANG (REAL-TIME YEAR 2024-2045)
@@ -847,16 +1316,82 @@
         `).join('') : `<tr><td colspan="6" class="p-6 text-center text-blue-300">Tidak ditemukan metadata program pada tahun ${yr === 'all' ? 'ini' : esc(yr)}.</td></tr>`;
     }
 
+    function renderBuktiPackageFolders(activePkgId) {
+        const container = document.getElementById('bukti-package-folders');
+        if (!container) return;
+        const pkgNames = ECC_STATE.package_names || [];
+        const allSchedules = ECC_STATE.schedules || [];
+        const canSch = hasPerm('manage_schedule');
+
+        const isAll = !activePkgId || activePkgId === 'all';
+        const activePn = !isAll ? pkgNames.find(pn => String(pn.id) === String(activePkgId)) : null;
+
+        const pathEl = document.getElementById('bukti-folder-active-path');
+        if (pathEl) {
+            pathEl.textContent = activePn ? `/Bukti Tayang/${activePn.name}` : '/Bukti Tayang/Semua Paket';
+        }
+
+        const quickEl = document.getElementById('bukti-folder-quick-action');
+        if (quickEl) {
+            quickEl.innerHTML = activePn && canSch
+                ? `<button onclick="openScheduleModal(null, ${activePn.id})" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#051229] font-bold text-[11px] shadow transition-colors"><i class="fas fa-plus"></i> Catat ke Folder ${esc(activePn.name)}</button>`
+                : `<span class="text-[10px] text-blue-300/80">Folder otomatis sinkron dari menu Tambah Paket</span>`;
+        }
+
+        const allBtn = `
+            <button type="button" onclick="selectBuktiPackageFolder('all')" class="text-left p-2.5 rounded-lg border transition-all flex items-center gap-2.5 ${isAll ? 'bg-emerald-500/15 border-emerald-400 text-white shadow' : 'bg-[#071633] border-blue-800/80 text-blue-200 hover:border-emerald-500/60'}">
+                <div class="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
+                    <i class="fas fa-folder-open text-sm"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="text-xs font-bold truncate">Semua Paket</div>
+                    <div class="text-[10px] text-blue-300">${allSchedules.length} bukti tayang</div>
+                </div>
+            </button>
+        `;
+
+        const folderCards = pkgNames.map(pn => {
+            const count = allSchedules.filter(s => String(s.program_package_name_id || '') === String(pn.id)).length;
+            const isActive = String(activePkgId) === String(pn.id);
+            const color = pn.color || '#0b3b75';
+            return `
+                <button type="button" onclick="selectBuktiPackageFolder(${pn.id})" class="text-left p-2.5 rounded-lg border transition-all flex items-center gap-2.5 ${isActive ? 'bg-emerald-500/15 border-emerald-400 text-white shadow' : 'bg-[#071633] border-blue-800/80 text-blue-200 hover:border-emerald-500/60'}">
+                    <div class="w-8 h-8 rounded-lg border border-white/15 flex items-center justify-center shrink-0" style="background:${esc(color)}26;">
+                        <i class="fas ${isActive ? 'fa-folder-open' : 'fa-folder'} text-sm" style="color:${esc(color)}; filter: brightness(1.45);"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold text-white truncate" title="${esc(pn.name)}">${esc(pn.name)}</div>
+                        <div class="text-[10px] text-emerald-300">${count} bukti tayang</div>
+                    </div>
+                </button>
+            `;
+        }).join('');
+
+        container.innerHTML = allBtn + folderCards;
+    }
+
+    function selectBuktiPackageFolder(pkgId) {
+        const sel = document.getElementById('ecc-bukti-package');
+        if (sel) sel.value = String(pkgId);
+        renderEccBuktiTayang();
+    }
+
     function renderEccBuktiTayang() {
         const q = (document.getElementById('ecc-bukti-search')?.value || '').trim().toLowerCase();
         const yr = document.getElementById('ecc-bukti-year')?.value || 'all';
+        const pkgId = document.getElementById('ecc-bukti-package')?.value || 'all';
         let list = ECC_STATE.schedules || [];
 
+        renderBuktiPackageFolders(pkgId);
+
+        if (pkgId !== 'all') {
+            list = list.filter(s => String(s.program_package_name_id || '') === String(pkgId));
+        }
         if (yr !== 'all') {
             list = list.filter(s => extractEccYear(s.air_date) === yr);
         }
         if (q) {
-            list = list.filter(s => ((s.program_code || '') + ' ' + (s.program_title || '') + ' ' + (s.operator_name || '') + ' ' + (s.channel || '') + ' ' + (s.slot_type || '')).toLowerCase().includes(q));
+            list = list.filter(s => ((s.program_code || '') + ' ' + (s.program_title || '') + ' ' + (s.package_name || '') + ' ' + (s.operator_name || '') + ' ' + (s.channel || '') + ' ' + (s.slot_type || '') + ' ' + (s.file_name || '')).toLowerCase().includes(q));
         }
 
         const canSch = hasPerm('manage_schedule');
@@ -875,8 +1410,12 @@
                         <div class="text-[10px] text-cyan-300">${esc(s.start_time)} - ${esc(s.end_time)} WIT</div>
                     </td>
                     <td class="p-3">
-                        <div class="text-[10px] font-mono text-cyan-300 font-bold">${esc(s.program_code || '-')}</div>
-                        <div class="font-bold text-white">${esc(s.program_title || '-')}</div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-[10px] font-mono text-cyan-300 font-bold">${esc(s.program_code || '-')}</span>
+                            ${s.package_name ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#081734] border border-blue-700/80 text-white"><span class="w-2 h-2 rounded-sm inline-block" style="background:${esc(s.package_color || '#0b3b75')}"></span>${esc(s.package_name)}</span>` : ''}
+                        </div>
+                        <div class="font-bold text-white mt-0.5">${esc(s.program_title || '-')}</div>
+                        ${s.file_name ? `<div class="text-[10px] text-emerald-300 mt-0.5"><i class="fas fa-paperclip mr-1"></i>${esc(s.file_name)} (${formatBytes(s.file_size)})</div>` : ''}
                     </td>
                     <td class="p-3">
                         <div class="text-white font-semibold">${esc(s.channel)}</div>
@@ -886,13 +1425,14 @@
                     <td class="p-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${stBadge}">${esc(s.status_label)}</span></td>
                     <td class="p-3 text-blue-200 max-w-xs">${esc(s.notes || '-')}</td>
                     <td class="p-3 text-right whitespace-nowrap">
+                        ${s.file_path ? `<a href="${esc(s.file_path)}" target="_blank" rel="noopener noreferrer" class="inline-block px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 border border-emerald-500/30 mr-1" title="Unduh / Lihat File Bukti Tayang"><i class="fas fa-file-arrow-down"></i></a>` : ''}
                         ${s.link ? `<a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer" class="inline-block px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 border border-amber-500/30 mr-1" title="Buka Link Bukti Tayang"><i class="fas fa-external-link-alt"></i></a>` : ''}
                         ${canSch ? `<button onclick="openScheduleModal(${s.id})" class="px-2.5 py-1 rounded bg-blue-500/20 hover:bg-blue-500/40 text-cyan-300 border border-blue-500/30 mr-1" title="Edit Bukti Tayang"><i class="fas fa-pen"></i></button>` : ''}
                         ${canSch ? `<button onclick="deleteSchedule(${s.id})" class="px-2.5 py-1 rounded bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30" title="Hapus"><i class="fas fa-trash"></i></button>` : ''}
                     </td>
                 </tr>
             `;
-        }).join('') : `<tr><td colspan="7" class="p-6 text-center text-blue-300">Belum ada bukti tayang program pada tahun ${yr === 'all' ? 'ini' : esc(yr)}.</td></tr>`;
+        }).join('') : `<tr><td colspan="7" class="p-6 text-center text-blue-300">Belum ada bukti tayang program untuk filter ini.</td></tr>`;
     }
 
     // 10. DASHBOARD KEARSIPAN & 11. UNGGAH DOKUMEN
@@ -1142,14 +1682,31 @@
         }
     }
 
-    function openScheduleModal(id = null) {
+    function onSchedulePackageSelect() {
+        const selId = document.getElementById('sch-package-name-id')?.value;
+        const pn = (ECC_STATE.package_names || []).find(item => String(item.id) === String(selId));
+        const progInput = document.getElementById('sch-program-name');
+        if (pn && progInput) {
+            progInput.value = pn.name;
+        }
+    }
+
+    function openScheduleModal(id = null, defaultPackageNameId = null) {
         document.getElementById('form-schedule').reset();
         document.getElementById('sch-id').value = '';
+        const pkgSel = document.getElementById('sch-package-name-id');
+        if (pkgSel) pkgSel.value = '';
+        const curFileEl = document.getElementById('sch-current-file');
+        if (curFileEl) {
+            curFileEl.textContent = '';
+            curFileEl.classList.add('hidden');
+        }
         if (id) {
             const s = (ECC_STATE.schedules || []).find(item => item.id === id);
             if (!s) return;
-            document.getElementById('modal-schedule-title').textContent = 'Edit Jadwal Penayangan';
+            document.getElementById('modal-schedule-title').textContent = 'Edit Jadwal Penayangan / Bukti Tayang';
             document.getElementById('sch-id').value = s.id;
+            if (pkgSel) pkgSel.value = s.program_package_name_id || '';
             document.getElementById('sch-program-name').value = s.program_code ? `[${s.program_code}] ${s.program_title}` : (s.program_title || '');
             document.getElementById('sch-date').value = s.air_date;
             document.getElementById('sch-start').value = s.start_time;
@@ -1160,9 +1717,17 @@
             document.getElementById('sch-status').value = s.status;
             document.getElementById('sch-link').value = s.link || '';
             document.getElementById('sch-notes').value = s.notes || '';
+            if (curFileEl && s.file_name) {
+                curFileEl.textContent = `File tersimpan: ${s.file_name} (${formatBytes(s.file_size)})`;
+                curFileEl.classList.remove('hidden');
+            }
         } else {
-            document.getElementById('modal-schedule-title').textContent = 'Tambah Jadwal Siaran Baru';
+            document.getElementById('modal-schedule-title').textContent = 'Tambah Jadwal / Catat Bukti Tayang';
             document.getElementById('sch-date').value = new Date().toISOString().slice(0, 10);
+            if (defaultPackageNameId && pkgSel) {
+                pkgSel.value = String(defaultPackageNameId);
+                onSchedulePackageSelect();
+            }
         }
         openModal('modal-schedule');
     }
@@ -1175,30 +1740,47 @@
             `[${p.code}] ${p.title}`.toLowerCase() === typedProgram.toLowerCase() ||
             p.title.toLowerCase() === typedProgram.toLowerCase()
         );
-        const payload = {
-            broadcast_program_id: matchedProgram ? matchedProgram.id : null,
-            program_title: typedProgram,
-            air_date: document.getElementById('sch-date').value,
-            start_time: document.getElementById('sch-start').value,
-            end_time: document.getElementById('sch-end').value,
-            channel: document.getElementById('sch-channel').value.trim(),
-            slot_type: document.getElementById('sch-slot').value,
-            operator_name: document.getElementById('sch-operator').value.trim(),
-            status: document.getElementById('sch-status').value,
-            link: document.getElementById('sch-link').value.trim() || null,
-            notes: document.getElementById('sch-notes').value.trim() || null,
-        };
+        const formData = new FormData();
+        if (matchedProgram) formData.append('broadcast_program_id', matchedProgram.id);
+        const pkgNameId = document.getElementById('sch-package-name-id')?.value;
+        if (pkgNameId) formData.append('program_package_name_id', pkgNameId);
+        formData.append('program_title', typedProgram);
+        formData.append('air_date', document.getElementById('sch-date').value);
+        formData.append('start_time', document.getElementById('sch-start').value);
+        formData.append('end_time', document.getElementById('sch-end').value);
+        formData.append('channel', document.getElementById('sch-channel').value.trim());
+        formData.append('slot_type', document.getElementById('sch-slot').value);
+        formData.append('operator_name', document.getElementById('sch-operator').value.trim());
+        formData.append('status', document.getElementById('sch-status').value);
+        const linkVal = document.getElementById('sch-link').value.trim();
+        if (linkVal) formData.append('link', linkVal);
+        const notesVal = document.getElementById('sch-notes').value.trim();
+        if (notesVal) formData.append('notes', notesVal);
+        const fileInput = document.getElementById('sch-file');
+        if (fileInput && fileInput.files && fileInput.files[0]) {
+            formData.append('file', fileInput.files[0]);
+        }
+
         const url = id ? `${ECC_ROUTES.schedulesBase}/${id}` : ECC_ROUTES.schedulesStore;
         try {
             const res = await fetch(url, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': getCsrf() },
-                body: JSON.stringify(payload),
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCsrf() },
+                body: formData,
             });
             const json = await res.json();
             if (!res.ok || !json.success) throw new Error(json.message || 'Gagal menyimpan jadwal.');
             if (json.created_program && !ECC_STATE.programs.some(p => p.id === json.created_program.id)) {
                 ECC_STATE.programs.unshift(json.created_program);
+            }
+            if (json.synced_package) {
+                if (!ECC_STATE.packages) ECC_STATE.packages = [];
+                const pIdx = ECC_STATE.packages.findIndex(p => p.id === json.synced_package.id);
+                if (pIdx >= 0) ECC_STATE.packages[pIdx] = json.synced_package;
+                else ECC_STATE.packages.unshift(json.synced_package);
+            }
+            if (json.package_names) {
+                ECC_STATE.package_names = json.package_names;
             }
             if (id) {
                 const idx = ECC_STATE.schedules.findIndex(s => s.id === Number(id));
@@ -1225,6 +1807,7 @@
             const json = await res.json();
             if (!res.ok || !json.success) throw new Error(json.message || 'Gagal menghapus jadwal.');
             ECC_STATE.schedules = ECC_STATE.schedules.filter(s => s.id !== id);
+            if (json.package_names) ECC_STATE.package_names = json.package_names;
             ECC_STATE.analytics = json.analytics;
             renderAllEcc();
             showEccToast(json.message, 'info');

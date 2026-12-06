@@ -82,6 +82,10 @@
             <span class="badge bg-danger">Private Vault Promo</span>
         </div>
         <div class="card-body">
+            <div id="promo-upload-pkg-banner" class="alert alert-primary py-2 px-3 small d-none align-items-center justify-content-between gap-2 mb-3">
+                <div><i class="fas fa-folder-open me-1"></i> Mengunggah ke Folder Paket: <strong id="promo-upload-pkg-name">-</strong> <span class="text-muted">(otomatis tampil di Arsip Produksi Promo &amp; Bukti Tayang)</span></div>
+                <button type="button" onclick="clearPromoUploadPackageBanner()" class="btn-close btn-sm" aria-label="Tutup"></button>
+            </div>
             <form id="form-promo-upload" onsubmit="handleUploadPromoArchive(event)" class="row g-3 small">
                 <div class="col-md-8">
                     <label class="form-label fw-semibold">Judul Materi Promosi / Kampanye *</label>
@@ -249,19 +253,20 @@
     </div>
 </section>
 
-{{-- ================= 13. PEMINJAMAN & PENGEMBALIAN PROMO ================= --}}
+{{-- ================= 13. PENGAMBILAN VIDEO PROMO ================= --}}
 <section id="promo-mod-sirkulasi" class="promo-module d-none">
     <div class="row g-3">
         <div class="col-lg-4" data-promo-perm="manage_loans">
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-navy text-white py-3">
-                    <h6 class="mb-0 fw-bold"><i class="fas fa-hand-holding me-2 text-warning"></i>Catat Peminjaman Materi Promo</h6>
+                    <h6 class="mb-0 fw-bold"><i class="fas fa-hand-holding me-2 text-warning"></i>Catat Pengambilan Video / Peminjaman Materi Promo</h6>
                 </div>
                 <div class="card-body">
                     <form onsubmit="handleCreatePromoLoan(event)" class="vstack gap-2.5 small">
                         <div>
                             <label class="form-label fw-semibold mb-1">Pilih Arsip Promo *</label>
-                            <select id="ploan-archive" required class="form-select form-select-sm"></select>
+                            <input type="text" id="ploan-archive" list="ploan-archive-options" required class="form-control form-control-sm" placeholder="Ketik atau pilih arsip promo...">
+                            <datalist id="ploan-archive-options"></datalist>
                         </div>
                         <div>
                             <label class="form-label fw-semibold mb-1">Nama Peminjam *</label>
@@ -285,7 +290,7 @@
                             <label class="form-label fw-semibold mb-1">Keperluan *</label>
                             <textarea id="ploan-purpose" required rows="2" class="form-control form-control-sm"></textarea>
                         </div>
-                        <button type="submit" class="btn btn-tvri-navy btn-sm fw-bold">Simpan Peminjaman</button>
+                        <button type="submit" class="btn btn-tvri-navy btn-sm fw-bold">Simpan Pengambilan Video</button>
                     </form>
                 </div>
             </div>
@@ -293,7 +298,7 @@
         <div class="col-lg-8">
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-white border-bottom py-3">
-                    <h6 class="mb-0 fw-bold text-navy"><i class="fas fa-right-left text-danger me-2"></i>Sirkulasi Peminjaman &amp; Pengembalian Materi Promo</h6>
+                    <h6 class="mb-0 fw-bold text-navy"><i class="fas fa-right-left text-danger me-2"></i>Sirkulasi Pengambilan Video Materi Promo</h6>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -305,6 +310,63 @@
                         </table>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{{-- ================= 13B. BUKTI TAYANG BIDANG PROMO ================= --}}
+<section id="promo-mod-bukti_tayang" class="promo-module d-none">
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h6 class="mb-0 fw-bold text-navy"><i class="fas fa-circle-check text-success me-2"></i>Bukti Tayang Bidang Promo TVRI Maluku</h6>
+                <small class="text-muted">Dokumentasi verifikasi penayangan &amp; publikasi materi promosi, trailer, dan kampanye Bidang Promo.</small>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <select id="promo-bukti-package" onchange="renderPromoBuktiTayang()" class="form-select form-select-sm" style="width:170px;" title="Filter Folder Paket Promo">
+                    <option value="all">Semua Paket</option>
+                </select>
+                <select id="promo-bukti-year" onchange="renderPromoBuktiTayang()" class="form-select form-select-sm promo-year-select" style="width:145px;" title="Filter Tahun Real-Time (2024–2045)">
+                    <option value="all">Semua Tahun</option>
+                    @for($y = 2024; $y <= 2045; $y++)
+                        <option value="{{ $y }}">{{ $y }}</option>
+                    @endfor
+                </select>
+                <input type="text" id="promo-bukti-search" oninput="renderPromoBuktiTayang()" class="form-control form-control-sm" style="width:190px;" placeholder="Cari nomor / judul / kanal...">
+                <a href="https://www.youtube.com/@pusatdatatvrimaluku" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger fw-bold"><i class="fab fa-youtube me-1"></i> YouTube</a>
+                <a href="https://drive.google.com/drive/folders/18Lv9eS9sqv17MATuiwZchftBy_E4tzP_" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger fw-bold"><i class="fab fa-google-drive me-1"></i> Data Materi</a>
+                <button onclick="switchPromoModule('upload')" data-promo-perm="upload_archive" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-plus me-1"></i> Tambah Bukti Tayang</button>
+            </div>
+        </div>
+        <div class="p-3 bg-light border-bottom">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2 small fw-bold text-navy">
+                    <i class="fas fa-folder-open text-success"></i>
+                    <span>Folder Paket Bukti Tayang</span>
+                    <span id="promo-bukti-folder-path" class="badge bg-white text-navy border font-monospace">/Bukti Tayang/Semua Paket</span>
+                </div>
+                <div id="promo-bukti-folder-action"></div>
+            </div>
+            <div id="promo-bukti-folders" class="row g-2"></div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>No. Arsip</th>
+                            <th>Judul Materi &amp; Kampanye</th>
+                            <th>Kanal Distribusi</th>
+                            <th>Periode / Tgl Tayang</th>
+                            <th>Produser / Tim Kreatif</th>
+                            <th>Durasi / Format</th>
+                            <th>Status</th>
+                            <th class="text-end">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="promo-bukti-tbody"></tbody>
+                </table>
             </div>
         </div>
     </div>
@@ -427,52 +489,6 @@
                     </thead>
                     <tbody id="pmeta-tbody"></tbody>
                 </table>
-            </div>
-        </div>
-    </div>
-</section>
-
-{{-- ================= 15. MANAJEMEN PENGGUNA PROMO ================= --}}
-<section id="promo-mod-pengguna" class="promo-module d-none">
-    <div class="row g-3">
-        <div class="col-lg-4" data-promo-perm="manage_users">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-navy text-white py-3">
-                    <h6 class="mb-0 fw-bold"><i class="fas fa-user-plus me-2 text-warning"></i>Tambah Pengguna Bidang Promo</h6>
-                </div>
-                <div class="card-body">
-                    <form onsubmit="handleCreatePromoUser(event)" class="vstack gap-2.5 small">
-                        <input type="text" id="pusr-name" required class="form-control form-control-sm" placeholder="Nama lengkap">
-                        <input type="text" id="pusr-username" required class="form-control form-control-sm" placeholder="Username">
-                        <input type="email" id="pusr-email" required class="form-control form-control-sm" placeholder="Email">
-                        <select id="pusr-role" required class="form-select form-select-sm">
-                            @foreach($promoRoles as $k => $lbl)
-                                <option value="{{ $k }}">{{ $lbl }}</option>
-                            @endforeach
-                        </select>
-                        <input type="password" id="pusr-pass" required minlength="6" value="tvri2026" class="form-control form-control-sm" placeholder="Kata sandi">
-                        <button type="submit" class="btn btn-tvri-navy btn-sm fw-bold">Simpan Pengguna</button>
-                    </form>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-8">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-bottom py-3">
-                    <h6 class="mb-0 fw-bold text-navy"><i class="fas fa-users-gear text-danger me-2"></i>Daftar Pengguna &amp; 9 Jabatan Bidang Promo</h6>
-                </div>
-                <div class="card-body p-0">
-                    <div id="prm-users-denied" class="p-4 text-center text-muted small d-none">
-                        <i class="fas fa-lock fs-3 text-danger d-block mb-2"></i>
-                        Manajemen pengguna Bidang Promo khusus untuk <strong>Super Admin</strong>.
-                    </div>
-                    <div id="prm-users-table-wrap" class="table-responsive">
-                        <table class="table table-hover align-middle mb-0 small">
-                            <thead class="table-light"><tr><th>Nama</th><th>Username</th><th>Email</th><th>Jabatan</th></tr></thead>
-                            <tbody id="prm-users-tbody"></tbody>
-                        </table>
-                    </div>
-                </div>
             </div>
         </div>
     </div>

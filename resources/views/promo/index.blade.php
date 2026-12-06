@@ -138,26 +138,19 @@
                 <button onclick="switchPromoModule('dashboard')" id="pnav-dashboard" class="promo-nav-item active"><i class="fas fa-gauge-high fa-fw"></i> Dashboard</button>
 
                 <div class="promo-nav-group">Koleksi Materi Promosi</div>
-                <button onclick="switchPromoModule('video')" id="pnav-video" class="promo-nav-item"><i class="fas fa-film fa-fw"></i> Arsip Video Promo</button>
-                <button onclick="switchPromoModule('audio')" id="pnav-audio" class="promo-nav-item"><i class="fas fa-volume-high fa-fw"></i> Arsip Audio Promo</button>
-                <button onclick="switchPromoModule('foto')" id="pnav-foto" class="promo-nav-item"><i class="fas fa-camera fa-fw"></i> Arsip Foto Promo</button>
-                <button onclick="switchPromoModule('desain')" id="pnav-desain" class="promo-nav-item"><i class="fas fa-palette fa-fw"></i> Arsip Desain Grafis</button>
                 <button onclick="switchPromoModule('produksi')" id="pnav-produksi" class="promo-nav-item"><i class="fas fa-clapperboard fa-fw"></i> Arsip Produksi Promo</button>
-                <button onclick="switchPromoModule('ilm')" id="pnav-ilm" class="promo-nav-item"><i class="fas fa-bullhorn fa-fw"></i> Arsip Iklan Layanan</button>
-                <button onclick="switchPromoModule('kampanye')" id="pnav-kampanye" class="promo-nav-item"><i class="fas fa-calendar-week fa-fw"></i> Kampanye &amp; Jadwal Tayang</button>
 
                 <div class="promo-nav-group">Klasifikasi &amp; Eksplorasi</div>
-                <button onclick="switchPromoModule('kategori')" id="pnav-kategori" class="promo-nav-item"><i class="fas fa-tags fa-fw"></i> Kategori Promo</button>
-                <button onclick="switchPromoModule('folder')" id="pnav-folder" class="promo-nav-item"><i class="fas fa-folder-tree fa-fw"></i> Folder Explorer</button>
                 <button onclick="switchPromoModule('pencarian')" id="pnav-pencarian" class="promo-nav-item"><i class="fas fa-magnifying-glass fa-fw"></i> Pencarian Arsip</button>
+                <button onclick="switchPromoModule('tambah_paket')" id="pnav-tambah_paket" class="promo-nav-item"><i class="fas fa-box-archive fa-fw"></i> Tambah Paket</button>
                 <button onclick="switchPromoModule('upload')" id="pnav-upload" class="promo-nav-item"><i class="fas fa-cloud-arrow-up fa-fw"></i> Upload Arsip Baru</button>
 
                 <div class="promo-nav-group">Sirkulasi, Laporan &amp; Admin</div>
-                <button onclick="switchPromoModule('sirkulasi')" id="pnav-sirkulasi" class="promo-nav-item"><i class="fas fa-right-left fa-fw"></i> Peminjaman &amp; Pengembalian</button>
+                <button onclick="switchPromoModule('sirkulasi')" id="pnav-sirkulasi" class="promo-nav-item"><i class="fas fa-right-left fa-fw"></i> Pengambilan Video</button>
+                <button onclick="switchPromoModule('bukti_tayang')" id="pnav-bukti_tayang" class="promo-nav-item"><i class="fas fa-circle-check fa-fw"></i> Bukti Tayang</button>
                 <button onclick="switchPromoModule('laporan')" id="pnav-laporan" class="promo-nav-item"><i class="fas fa-file-pdf fa-fw"></i> Laporan Arsip</button>
                 <button onclick="switchPromoModule('metadata')" id="pnav-metadata" class="promo-nav-item"><i class="fas fa-microchip fa-fw"></i> Metadata</button>
                 <a href="https://drive.google.com/drive/folders/18Lv9eS9sqv17MATuiwZchftBy_E4tzP_" target="_blank" rel="noopener noreferrer" id="pnav-gdrive" class="promo-nav-item text-decoration-none"><i class="fab fa-google-drive fa-fw text-warning"></i> Data Materi Audio-Visual <i class="fas fa-arrow-up-right-from-square ms-auto" style="font-size:10px; opacity:0.75;"></i></a>
-                <button onclick="switchPromoModule('pengguna')" id="pnav-pengguna" class="promo-nav-item"><i class="fas fa-users-gear fa-fw"></i> Manajemen Pengguna</button>
             </div>
 
             <div class="p-3 border-top border-white border-opacity-10">

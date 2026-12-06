@@ -97,6 +97,11 @@ class BroadcastProgram extends Model
         return $this->hasMany(ProgramDocument::class)->latest('id');
     }
 
+    public function packages(): HasMany
+    {
+        return $this->hasMany(ProgramPackage::class)->latest('id');
+    }
+
     public function toFrontendArray(): array
     {
         $compliance = ArchivalCompliance::metadataPayload(

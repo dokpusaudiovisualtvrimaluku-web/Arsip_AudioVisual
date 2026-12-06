@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Models\BroadcastProgram;
 use App\Models\ProgramDocument;
 use App\Models\ProgramEvaluation;
+use App\Models\ProgramPackage;
+use App\Models\ProgramPackageName;
 use App\Models\ProgramSchedule;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -437,6 +439,199 @@ class ProgramEccSeeder extends Seeder
                     'created_at' => now(),
                     'updated_at' => now(),
                 ],
+            ]);
+        }
+
+        $defaultPackageNames = [
+            [
+                'name' => 'Pesona Indonesia',
+                'slug' => 'pesona-indonesia',
+                'color' => '#0b3b75',
+                'description' => 'Paket tayangan pesona budaya, pariwisata, dan keindahan alam Maluku & Indonesia.',
+            ],
+            [
+                'name' => 'Dialog Maluku Membangun',
+                'slug' => 'dialog-maluku-membangun',
+                'color' => '#0891b2',
+                'description' => 'Paket talkshow interaktif pembangunan dan isu strategis Provinsi Maluku.',
+            ],
+            [
+                'name' => 'Panggung Musik Ambon',
+                'slug' => 'panggung-musik-ambon',
+                'color' => '#d97706',
+                'description' => 'Paket konser dan seni pertunjukan Ambon City of Music.',
+            ],
+            [
+                'name' => 'Bincang Pagi Maluku',
+                'slug' => 'bincang-pagi-maluku',
+                'color' => '#059669',
+                'description' => 'Paket bincang pagi seputar informasi dan pelayanan publik Maluku.',
+            ],
+        ];
+
+        $seededPackageNames = [];
+        foreach ($defaultPackageNames as $pn) {
+            $seededPackageNames[$pn['slug']] = ProgramPackageName::updateOrCreate(
+                ['slug' => $pn['slug']],
+                array_merge($pn, ['created_by' => $seededUsers['admin']->id])
+            );
+        }
+
+        if (ProgramPackage::query()->count() === 0) {
+            ProgramPackage::insert([
+                [
+                    'package_code' => 'PKT-2026-001',
+                    'broadcast_program_id' => $programs['PRG-2026-001']->id,
+                    'program_package_name_id' => $seededPackageNames['dialog-maluku-membangun']->id,
+                    'package_name' => 'Dialog Maluku Membangun',
+                    'title' => 'Paket Master Siaran: Dialog Maluku Membangun Ep. 12',
+                    'category' => 'Talkshow',
+                    'package_type' => 'Paket Siaran',
+                    'episode_info' => 'Episode 12 — Ekonomi Biru',
+                    'duration' => '60 Menit',
+                    'production_date' => $today->copy()->subDays(3)->format('Y-m-d'),
+                    'broadcast_date' => $today->copy()->subDays(1)->format('Y-m-d'),
+                    'producer_name' => 'Rizal Latuconsina',
+                    'editor_name' => 'Nadia Soumokil',
+                    'format_file' => 'MP4 / HD 1080p',
+                    'status' => 'sudah_tayang',
+                    'file_path' => null,
+                    'external_url' => 'https://drive.google.com/drive/folders/1R11zClRK82RG12eFRsO9Hv0RCKFQLHM9',
+                    'file_name' => 'PKT_Dialog_Maluku_Ep12_HD.mp4',
+                    'file_size' => 425000000,
+                    'mime_type' => 'video/mp4',
+                    'classification_code' => 'PR.03.01',
+                    'security_classification' => 'biasa',
+                    'active_retention_years' => 2,
+                    'inactive_retention_years' => 3,
+                    'retention_until' => $today->copy()->addYears(5)->format('Y-m-d'),
+                    'final_disposition' => 'permanen',
+                    'copyright_license' => 'Hak Cipta LPP TVRI Stasiun Maluku',
+                    'created_by' => $seededUsers['produser']->id,
+                    'creator_name' => 'Rizal Latuconsina',
+                    'notes' => 'Paket siaran lengkap berisi master video HD 1080p, rundown final, dan lower-third.',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ],
+                [
+                    'package_code' => 'PKT-2026-002',
+                    'broadcast_program_id' => $programs['PRG-2026-002']->id,
+                    'program_package_name_id' => $seededPackageNames['pesona-indonesia']->id,
+                    'package_name' => 'Pesona Indonesia',
+                    'title' => 'Pesona Indonesia: Eksotika Banda Neira (Master MXF)',
+                    'category' => 'Dokumenter',
+                    'package_type' => 'Paket Master',
+                    'episode_info' => 'Seri 02 — Jalur Rempah',
+                    'duration' => '45 Menit',
+                    'production_date' => $today->copy()->subDays(6)->format('Y-m-d'),
+                    'broadcast_date' => $today->copy()->addDays(1)->format('Y-m-d'),
+                    'producer_name' => 'Rizal Latuconsina',
+                    'editor_name' => 'Nadia Soumokil',
+                    'format_file' => 'MXF / Broadcast Master',
+                    'status' => 'siap_tayang',
+                    'file_path' => null,
+                    'external_url' => 'https://drive.google.com/drive/folders/1R11zClRK82RG12eFRsO9Hv0RCKFQLHM9',
+                    'file_name' => 'PKT_Banda_Neira_Master.mxf',
+                    'file_size' => 780000000,
+                    'mime_type' => 'application/mxf',
+                    'classification_code' => 'PR.03.02',
+                    'security_classification' => 'biasa',
+                    'active_retention_years' => 3,
+                    'inactive_retention_years' => 5,
+                    'retention_until' => $today->copy()->addYears(8)->format('Y-m-d'),
+                    'final_disposition' => 'permanen',
+                    'copyright_license' => 'Hak Cipta LPP TVRI Stasiun Maluku',
+                    'created_by' => $seededUsers['editor']->id,
+                    'creator_name' => 'Nadia Soumokil',
+                    'notes' => 'Master siaran lulus QC lengkap dengan subtitle dwibahasa dan track audio terpisah.',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ],
+                [
+                    'package_code' => 'PKT-2026-003',
+                    'broadcast_program_id' => $programs['PRG-2026-003']->id,
+                    'program_package_name_id' => $seededPackageNames['panggung-musik-ambon']->id,
+                    'package_name' => 'Panggung Musik Ambon',
+                    'title' => 'Paket Produksi Konser Ambon City of Music',
+                    'category' => 'Full Tayangan',
+                    'package_type' => 'Paket Produksi',
+                    'episode_info' => 'Edisi Spesial 2026',
+                    'duration' => '90 Menit',
+                    'production_date' => $today->copy()->subDays(2)->format('Y-m-d'),
+                    'broadcast_date' => $today->copy()->addDays(3)->format('Y-m-d'),
+                    'producer_name' => 'Rizal Latuconsina',
+                    'editor_name' => 'Nadia Soumokil',
+                    'format_file' => 'MOV / ProRes',
+                    'status' => 'revisi',
+                    'file_path' => null,
+                    'external_url' => 'https://www.youtube.com/@pusatdatatvrimaluku',
+                    'file_name' => 'PKT_Ambon_City_Of_Music_v2.mov',
+                    'file_size' => 950000000,
+                    'mime_type' => 'video/quicktime',
+                    'classification_code' => 'PR.03.03',
+                    'security_classification' => 'biasa',
+                    'active_retention_years' => 2,
+                    'inactive_retention_years' => 3,
+                    'retention_until' => $today->copy()->addYears(5)->format('Y-m-d'),
+                    'final_disposition' => 'permanen',
+                    'copyright_license' => 'Hak Cipta LPP TVRI Stasiun Maluku',
+                    'created_by' => $seededUsers['admin']->id,
+                    'creator_name' => 'Admin TVRI Maluku',
+                    'notes' => 'Menunggu finalisasi revisi audio vokal segmen 2 sebelum ingest MCR.',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ],
+                [
+                    'package_code' => 'PKT-2026-004',
+                    'broadcast_program_id' => $programs['PRG-2026-008']->id,
+                    'program_package_name_id' => $seededPackageNames['dialog-maluku-membangun']->id,
+                    'package_name' => 'Dialog Maluku Membangun',
+                    'title' => 'Paket Episode: Talkshow Penguatan UMKM Rempah Ambon',
+                    'category' => 'Talkshow',
+                    'package_type' => 'Paket Episode',
+                    'episode_info' => 'Episode 08 — UMKM Maluku',
+                    'duration' => '60 Menit',
+                    'production_date' => $today->copy()->subDays(5)->format('Y-m-d'),
+                    'broadcast_date' => $today->copy()->subDays(4)->format('Y-m-d'),
+                    'producer_name' => 'Rizal Latuconsina',
+                    'editor_name' => 'Nadia Soumokil',
+                    'format_file' => 'MP4 / HD 1080p',
+                    'status' => 'tersedia',
+                    'file_path' => null,
+                    'external_url' => 'https://drive.google.com/drive/folders/1R11zClRK82RG12eFRsO9Hv0RCKFQLHM9',
+                    'file_name' => 'PKT_UMKM_Rempah_Ambon_Ep08.mp4',
+                    'file_size' => 380000000,
+                    'mime_type' => 'video/mp4',
+                    'classification_code' => 'PR.03.04',
+                    'security_classification' => 'biasa',
+                    'active_retention_years' => 2,
+                    'inactive_retention_years' => 3,
+                    'retention_until' => $today->copy()->addYears(5)->format('Y-m-d'),
+                    'final_disposition' => 'permanen',
+                    'copyright_license' => 'Hak Cipta LPP TVRI Stasiun Maluku',
+                    'created_by' => $seededUsers['produser']->id,
+                    'creator_name' => 'Rizal Latuconsina',
+                    'notes' => 'Arsip paket episode lengkap telah diverifikasi dan siap diputar ulang.',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ],
+            ]);
+        } else {
+            ProgramPackage::where('package_code', 'PKT-2026-001')->whereNull('program_package_name_id')->update([
+                'program_package_name_id' => $seededPackageNames['dialog-maluku-membangun']->id,
+                'package_name' => 'Dialog Maluku Membangun',
+            ]);
+            ProgramPackage::where('package_code', 'PKT-2026-002')->whereNull('program_package_name_id')->update([
+                'program_package_name_id' => $seededPackageNames['pesona-indonesia']->id,
+                'package_name' => 'Pesona Indonesia',
+            ]);
+            ProgramPackage::where('package_code', 'PKT-2026-003')->whereNull('program_package_name_id')->update([
+                'program_package_name_id' => $seededPackageNames['panggung-musik-ambon']->id,
+                'package_name' => 'Panggung Musik Ambon',
+            ]);
+            ProgramPackage::where('package_code', 'PKT-2026-004')->whereNull('program_package_name_id')->update([
+                'program_package_name_id' => $seededPackageNames['dialog-maluku-membangun']->id,
+                'package_name' => 'Dialog Maluku Membangun',
             ]);
         }
     }

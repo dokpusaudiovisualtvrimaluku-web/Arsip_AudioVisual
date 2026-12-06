@@ -207,6 +207,62 @@ class ArchivalComplianceTest extends TestCase
         $promoHtml = $this->actingAs($admin)->get('/promo')->assertOk()->getContent();
         $this->assertStringNotContainsString('Audio-Vidio', $promoHtml);
         $this->assertStringContainsString('Data Materi Audio-Visual', $promoHtml);
+        $this->assertStringContainsString('id="pnav-produksi"', $promoHtml);
+        $this->assertStringContainsString('id="pnav-tambah_paket"', $promoHtml);
+        $this->assertStringContainsString('id="promo-mod-tambah_paket"', $promoHtml);
+        $this->assertStringContainsString('id="prm-produksi-folders"', $promoHtml);
+        $this->assertStringContainsString('id="promo-bukti-folders"', $promoHtml);
+        $this->assertStringContainsString('id="pnav-bukti_tayang"', $promoHtml);
+        $this->assertStringContainsString('id="promo-mod-bukti_tayang"', $promoHtml);
+        $this->assertStringContainsString('Pengambilan Video', $promoHtml);
+        $this->assertStringNotContainsString('Peminjaman &amp; Pengembalian', $promoHtml);
+        $this->assertStringContainsString('id="ploan-archive" list="ploan-archive-options"', $promoHtml);
+        foreach (['pnav-video', 'pnav-audio', 'pnav-foto', 'pnav-desain', 'pnav-ilm', 'pnav-kampanye', 'pnav-kategori', 'pnav-folder', 'pnav-pengguna'] as $removedNav) {
+            $this->assertStringNotContainsString('id="'.$removedNav.'"', $promoHtml);
+        }
+
+        // Tambah Paket Promo otomatis membuat folder penyimpanan & sinkron ke Arsip Produksi & Bukti Tayang
+        Storage::fake('local');
+        $paketPromoRes = $this->actingAs($admin)->postJson('/api/promo/categories', [
+            'name' => 'Promo Ramadhan Maluku',
+            'color' => '#0b3b75',
+            'description' => 'Paket promo program Ramadhan TVRI Maluku.',
+        ]);
+        $paketPromoRes->assertCreated()->assertJsonPath('success', true);
+        Storage::disk('local')->assertExists('promo-archives/promo-ramadhan-maluku');
+        $this->assertDatabaseHas('promo_folders', ['name' => 'Promo Ramadhan Maluku']);
+
+        $createdCat = collect($paketPromoRes->json('data.categories'))->firstWhere('name', 'Promo Ramadhan Maluku');
+        $this->assertNotNull($createdCat);
+        $this->assertSame('/Arsip Promo/Promo Ramadhan Maluku', $createdCat['folder_path']);
+
+        $promoFile = UploadedFile::fake()->createWithContent('promo-ramadhan.mp4', 'promo-ramadhan-content');
+        $uploadPromoRes = $this->actingAs($admin)->postJson('/api/promo/archives', [
+            'title' => 'Teaser Ramadhan TVRI Maluku 2026',
+            'promo_category_id' => $createdCat['id'],
+            'media_type' => 'video',
+            'archive_section' => 'produksi',
+            'producer_name' => 'Rico Tomasoa',
+            'description' => 'Teaser promo tayangan Ramadhan.',
+            'media_file' => $promoFile,
+        ]);
+        $uploadPromoRes->assertCreated()->assertJsonPath('success', true);
+        $uploadedPromo = collect($uploadPromoRes->json('data.archives'))->firstWhere('title', 'Teaser Ramadhan TVRI Maluku 2026');
+        $this->assertNotNull($uploadedPromo);
+        $this->assertSame($createdCat['id'], $uploadedPromo['promo_category_id']);
+
+        // Pengambilan video Promo mendukung ketik manual judul arsip promo
+        $loanRes = $this->actingAs($admin)->postJson('/api/promo/loans', [
+            'archive_title' => 'Video Promo HUT TVRI Maluku 2026',
+            'borrower_name' => 'Andi Pattinama',
+            'borrower_unit' => 'Bidang Program',
+            'borrowed_at' => '2026-12-05',
+            'due_date' => '2026-12-10',
+            'purpose' => 'Keperluan bumper tayangan khusus',
+        ]);
+        $loanRes->assertCreated()->assertJsonPath('success', true);
+        $this->assertDatabaseHas('promo_archives', ['title' => 'Video Promo HUT TVRI Maluku 2026']);
+        $this->assertDatabaseHas('promo_loans', ['borrower_name' => 'Andi Pattinama', 'borrower_unit' => 'Bidang Program']);
 
         $berandaHtml = $this->actingAs($admin)->get('/')->assertOk()->getContent();
         $this->assertStringContainsString('Bidang Unit Kerja KMB (Konten Media Baru)', $berandaHtml);

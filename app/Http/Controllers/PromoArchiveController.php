@@ -240,7 +240,9 @@ class PromoArchiveController extends Controller
 
         if ($request->hasFile('media_file')) {
             $file = $request->file('media_file');
-            $mediaPath = $file->store('promo-archives/'.date('Y/m'), 'local');
+            $targetCat = ! empty($validated['promo_category_id']) ? PromoCategory::find($validated['promo_category_id']) : null;
+            $targetDir = $targetCat ? 'promo-archives/'.$targetCat->slug : 'promo-archives/'.date('Y/m');
+            $mediaPath = $file->store($targetDir, 'local');
             $fileSize = $file->getSize() ?: 0;
             $origName = $file->getClientOriginalName();
             $mimeType = $file->getMimeType();
@@ -465,27 +467,49 @@ class PromoArchiveController extends Controller
     {
         $user = Auth::user();
         if (! $user->canPromoAction('manage_categories')) {
-            return $this->forbiddenResponse('Anda tidak memiliki izin mengelola kategori promo.');
+            return $this->forbiddenResponse('Anda tidak memiliki izin mengelola paket / kategori promo.');
         }
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120', 'unique:promo_categories,name'],
             'color' => ['nullable', 'string', 'max:20'],
             'description' => ['nullable', 'string', 'max:500'],
+        ], [
+            'name.unique' => 'Nama paket promo tersebut sudah terdaftar.',
         ]);
 
+        $baseSlug = Str::slug($validated['name']) ?: 'paket-promo';
+        $slug = $baseSlug;
+        $idx = 2;
+        while (PromoCategory::where('slug', $slug)->exists()) {
+            $slug = $baseSlug.'-'.$idx;
+            $idx++;
+        }
+
         $cat = PromoCategory::create([
-            'name' => $validated['name'],
-            'slug' => Str::slug($validated['name']).'-'.random_int(10, 99),
-            'color' => ! empty($validated['color']) ? $validated['color'] : '#0b1f3a',
+            'name' => trim($validated['name']),
+            'slug' => $slug,
+            'color' => ! empty($validated['color']) ? $validated['color'] : '#0b3b75',
             'description' => $validated['description'] ?? null,
         ]);
 
-        $this->logActivity($request, 'TAMBAH_KATEGORI_PROMO', 'PromoCategory', $cat->name, 'Menambahkan kategori promo.');
+        Storage::disk('local')->makeDirectory('promo-archives/'.$cat->slug);
+
+        $folderPath = '/promo/'.date('Y').'/'.$cat->slug;
+        PromoFolder::firstOrCreate(
+            ['path' => $folderPath],
+            [
+                'name' => $cat->name,
+                'description' => $cat->description ?: 'Folder paket otomatis untuk '.$cat->name,
+                'created_by' => $user->id,
+            ]
+        );
+
+        $this->logActivity($request, 'TAMBAH_PAKET_PROMO', 'PromoCategory', $cat->name, 'Menambahkan paket promo & folder "/Arsip Promo/'.$cat->name.'"');
 
         return response()->json([
             'success' => true,
-            'message' => 'Kategori Promo "'.$cat->name.'" berhasil ditambahkan.',
+            'message' => 'Paket Promo "'.$cat->name.'" berhasil ditambahkan & folder otomatis tersinkron ke Arsip Produksi Promo dan Bukti Tayang.',
             'data' => $this->buildPayload($user),
         ], 201);
     }
@@ -545,11 +569,12 @@ class PromoArchiveController extends Controller
     {
         $user = Auth::user();
         if (! $user->canPromoAction('manage_loans')) {
-            return $this->forbiddenResponse('Anda tidak memiliki izin mencatat peminjaman arsip promo.');
+            return $this->forbiddenResponse('Anda tidak memiliki izin mencatat pengambilan video / peminjaman arsip promo.');
         }
 
         $validated = $request->validate([
-            'promo_archive_id' => ['required', 'exists:promo_archives,id'],
+            'promo_archive_id' => ['nullable', 'exists:promo_archives,id'],
+            'archive_title' => ['required_without:promo_archive_id', 'nullable', 'string', 'max:255'],
             'borrower_name' => ['required', 'string', 'max:120'],
             'borrower_unit' => ['required', 'string', 'max:120'],
             'purpose' => ['required', 'string', 'max:500'],
@@ -557,7 +582,7 @@ class PromoArchiveController extends Controller
             'due_date' => ['required', 'date', 'after_or_equal:borrowed_at'],
         ]);
 
-        $archive = PromoArchive::findOrFail($validated['promo_archive_id']);
+        $archive = $this->resolveLoanArchive($validated, $user);
         $code = sprintf('PPR-%s-%03d', date('Y'), PromoLoan::query()->count() + 1);
         while (PromoLoan::where('loan_code', $code)->exists()) {
             $code = sprintf('PPR-%s-%03d', date('Y'), random_int(100, 999));
@@ -576,13 +601,63 @@ class PromoArchiveController extends Controller
         ]);
 
         $archive->update(['status' => 'dipinjam']);
-        $this->logActivity($request, 'PEMINJAMAN_PROMO', 'PromoLoan', $loan->loan_code, 'Peminjaman '.$archive->archive_number.' oleh '.$loan->borrower_name);
+        $this->logActivity($request, 'PEMINJAMAN_PROMO', 'PromoLoan', $loan->loan_code, 'Pengambilan video '.$archive->archive_number.' oleh '.$loan->borrower_name);
 
         return response()->json([
             'success' => true,
-            'message' => 'Peminjaman '.$loan->loan_code.' berhasil dicatat.',
+            'message' => 'Pengambilan video '.$loan->loan_code.' berhasil dicatat.',
             'data' => $this->buildPayload($user),
         ], 201);
+    }
+
+    private function resolveLoanArchive(array $validated, User $user): PromoArchive
+    {
+        if (! empty($validated['promo_archive_id'])) {
+            return PromoArchive::findOrFail($validated['promo_archive_id']);
+        }
+
+        $rawTitle = trim((string) ($validated['archive_title'] ?? ''));
+
+        if (preg_match('/^\[([^\]]+)\]\s*(.*)$/', $rawTitle, $m)) {
+            $byCode = PromoArchive::where('archive_number', trim($m[1]))->first();
+            if ($byCode) {
+                return $byCode;
+            }
+            $rawTitle = trim($m[2]) !== '' ? trim($m[2]) : $rawTitle;
+        }
+
+        $existing = PromoArchive::whereRaw('LOWER(title) = ?', [mb_strtolower($rawTitle)])->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $borrowedAt = $validated['borrowed_at'] ?? now()->format('Y-m-d');
+
+        return PromoArchive::create([
+            'archive_number' => $this->generateArchiveNumber('produksi'),
+            'classification_code' => 'PM.01.01',
+            'title' => $rawTitle,
+            'media_type' => 'video',
+            'archive_section' => 'produksi',
+            'campaign_name' => $rawTitle,
+            'distribution_channel' => 'TV On-Air',
+            'production_date' => $borrowedAt,
+            'creative_team' => 'Tim Kreatif Promo',
+            'producer_name' => $user->name ?: 'Tim Promo TVRI Maluku',
+            'file_format' => 'MP4',
+            'file_size' => 0,
+            'resolution' => '1920 × 1080',
+            'copyright_license' => 'Hak Cipta LPP TVRI Stasiun Maluku',
+            'responsible_person' => $user->name ?: 'Tim Promo TVRI Maluku',
+            'description' => 'Dicatat melalui pengambilan video oleh '.$validated['borrower_name'].' ('.$validated['borrower_unit'].').',
+            'status' => 'dipinjam',
+            'security_classification' => 'biasa',
+            'active_retention_years' => 1,
+            'inactive_retention_years' => 2,
+            'retention_until' => ArchivalCompliance::computeRetentionUntil($borrowedAt, 1, 2),
+            'final_disposition' => 'musnah',
+            'uploaded_by' => $user->id,
+        ]);
     }
 
     public function returnLoan(Request $request, PromoLoan $promoLoan): JsonResponse

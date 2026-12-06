@@ -163,97 +163,80 @@
                 <small id="prm-collection-subtitle" class="text-muted">Klik kartu materi untuk memutar video/audio HTML5 atau pratinjau desain grafis.</small>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <input type="text" id="prm-collection-search" oninput="renderPromoCollection()" class="form-control form-control-sm" style="width:220px;" placeholder="Filter judul / kampanye / kode...">
+                <select id="prm-collection-package" onchange="renderPromoCollection()" class="form-select form-select-sm" style="width:185px;" title="Filter Folder Paket Promo">
+                    <option value="all">Semua Paket</option>
+                </select>
+                <input type="text" id="prm-collection-search" oninput="renderPromoCollection()" class="form-control form-control-sm" style="width:210px;" placeholder="Filter judul / kampanye / kode...">
                 <button onclick="switchPromoModule('upload')" data-promo-perm="upload_archive" class="btn btn-sm btn-tvri-navy"><i class="fas fa-plus me-1"></i> Upload Materi</button>
             </div>
         </div>
         <div class="card-body">
+            <!-- Folder Paket Promo Otomatis (Sinkron dari Tambah Paket) -->
+            <div class="bg-light border rounded-3 p-3 mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-2 small fw-bold text-navy">
+                        <i class="fas fa-folder-tree text-warning"></i>
+                        <span>Folder Paket Promo</span>
+                        <span id="prm-produksi-folder-path" class="badge bg-white text-navy border font-monospace">/Arsip Promo/Semua Paket</span>
+                    </div>
+                    <div id="prm-produksi-folder-action"></div>
+                </div>
+                <div id="prm-produksi-folders" class="row g-2"></div>
+            </div>
+
             <div id="prm-collection-grid" class="row g-3"></div>
         </div>
     </div>
 </section>
 
-{{-- ================= 9. KATEGORI PROMO ================= --}}
-<section id="promo-mod-kategori" class="promo-module d-none">
-    <div class="row g-3">
+{{-- ================= 9. TAMBAH PAKET PROMO ================= --}}
+<section id="promo-mod-tambah_paket" class="promo-module d-none">
+    <div class="row g-3 align-items-start">
         <div class="col-lg-4" data-promo-perm="manage_categories">
-            <div class="card border-0 shadow-sm">
+            <div class="card border-0 shadow-sm overflow-hidden">
                 <div class="card-header bg-navy text-white py-3">
-                    <h6 class="mb-0 fw-bold"><i class="fas fa-tags me-2 text-warning"></i>Tambah Kategori Promo</h6>
+                    <h6 class="mb-0 fw-bold"><i class="fas fa-box-archive me-2 text-warning"></i>Tambah Paket Promo</h6>
                 </div>
                 <div class="card-body">
-                    <form onsubmit="handleCreatePromoCategory(event)" class="vstack gap-3 small">
+                    <form id="form-promo-paket" onsubmit="handleCreatePromoCategory(event)" class="vstack gap-3 small">
                         <div>
-                            <label class="form-label fw-semibold">Nama Kategori *</label>
-                            <input type="text" id="pcat-name" required class="form-control form-control-sm" placeholder="Contoh: Promo Program Ramadhan">
+                            <label class="form-label fw-semibold">Nama Paket / Kategori *</label>
+                            <input type="text" id="pcat-name" required class="form-control form-control-sm" placeholder="Contoh: Promo Program Unggulan, ILM Maluku...">
                         </div>
                         <div>
                             <label class="form-label fw-semibold">Warna Penanda</label>
-                            <input type="color" id="pcat-color" value="#e50914" class="form-control form-control-color form-control-sm">
+                            <input type="color" id="pcat-color" value="#0b3b75" class="form-control form-control-color form-control-sm">
                         </div>
                         <div>
-                            <label class="form-label fw-semibold">Deskripsi</label>
-                            <textarea id="pcat-desc" rows="2" class="form-control form-control-sm"></textarea>
+                            <label class="form-label fw-semibold">Deskripsi Paket</label>
+                            <textarea id="pcat-desc" rows="3" class="form-control form-control-sm" placeholder="Keterangan singkat isi paket promo..."></textarea>
                         </div>
-                        <button type="submit" class="btn btn-tvri-navy btn-sm fw-bold">Simpan Kategori</button>
+                        <button type="submit" class="btn btn-tvri-navy btn-sm fw-bold py-2"><i class="fas fa-save me-1"></i> Simpan Paket</button>
                     </form>
                 </div>
             </div>
         </div>
         <div class="col-lg-8">
             <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-bottom py-3">
-                    <h6 class="mb-0 fw-bold text-navy"><i class="fas fa-layer-group text-danger me-2"></i>Pengelompokan Materi Promosi TVRI Maluku</h6>
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center gap-2">
+                    <h6 class="mb-0 fw-bold text-navy"><i class="fas fa-layer-group text-danger me-2"></i>Daftar Nama Paket Promo Bidang Promo</h6>
+                    <span id="prm-paket-count-badge" class="badge bg-navy rounded-pill px-3 py-2">0 Paket</span>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0 small">
                             <thead class="table-light">
-                                <tr><th>Kategori</th><th>Deskripsi</th><th class="text-center">Jumlah Arsip</th><th class="text-end">Aksi</th></tr>
+                                <tr>
+                                    <th style="width:55px;">No.</th>
+                                    <th>Nama Paket</th>
+                                    <th>Deskripsi</th>
+                                    <th class="text-center">Jumlah Arsip</th>
+                                    <th class="text-end">Aksi</th>
+                                </tr>
                             </thead>
-                            <tbody id="prm-categories-tbody"></tbody>
+                            <tbody id="prm-paket-tbody"></tbody>
                         </table>
                     </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-{{-- ================= 10. FOLDER EXPLORER PROMO ================= --}}
-<section id="promo-mod-folder" class="promo-module d-none">
-    <div class="row g-3">
-        <div class="col-lg-4">
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header bg-navy text-white py-3">
-                    <h6 class="mb-0 fw-bold"><i class="fas fa-folder-tree me-2 text-warning"></i>Folder Explorer Bidang Promo</h6>
-                </div>
-                <div id="prm-folder-tree" class="list-group list-group-flush small"></div>
-            </div>
-            <div class="card border-0 shadow-sm" data-promo-perm="manage_folders">
-                <div class="card-header bg-white border-bottom py-2">
-                    <h6 class="mb-0 fw-bold text-navy small"><i class="fas fa-folder-plus text-danger me-1"></i> Buat Folder Promo Baru</h6>
-                </div>
-                <div class="card-body">
-                    <form onsubmit="handleCreatePromoFolder(event)" class="vstack gap-2 small">
-                        <input type="text" id="pfol-name" required class="form-control form-control-sm" placeholder="Nama folder arsip promo...">
-                        <input type="text" id="pfol-desc" class="form-control form-control-sm" placeholder="Deskripsi singkat">
-                        <button type="submit" class="btn btn-tvri-navy btn-sm fw-bold">Buat Folder</button>
-                    </form>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-8">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
-                    <div>
-                        <h6 id="prm-folder-title" class="mb-0 fw-bold text-navy"><i class="fas fa-folder-open text-warning me-2"></i>Semua Folder Arsip Promo</h6>
-                        <small id="prm-folder-path" class="text-muted font-monospace">/promo/2026</small>
-                    </div>
-                    <span id="prm-folder-count" class="badge text-bg-primary">0 berkas</span>
-                </div>
-                <div class="card-body">
-                    <div id="prm-folder-grid" class="row g-3"></div>
                 </div>
             </div>
         </div>
