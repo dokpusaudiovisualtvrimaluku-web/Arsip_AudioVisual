@@ -144,7 +144,7 @@
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <input type="text" id="collection-quick-search" oninput="renderActiveCollection()" class="form-control form-control-sm" style="width:220px;" placeholder="Filter judul / nomor / reporter...">
-                <button onclick="switchNewsModule('upload')" data-news-perm="upload_archive" class="btn btn-sm btn-tvri-navy"><i class="fas fa-plus me-1"></i> Upload Arsip</button>
+                <button onclick="openUploadFromNewsCollection()" data-news-perm="upload_archive" class="btn btn-sm btn-tvri-navy"><i class="fas fa-plus me-1"></i> Upload Arsip</button>
             </div>
         </div>
         <div class="card-body">
@@ -157,49 +157,54 @@
                 </div>
             </div>
 
+            <!-- Ringkasan Jumlah & Nama Paket + Urutan Judul Berita -->
+            <div id="collection-paket-summary" class="d-none mb-3 px-3 py-2 rounded-3 bg-light border d-flex flex-wrap align-items-center justify-content-between gap-2 small"></div>
+
             <div id="collection-grid" class="row g-3"></div>
         </div>
     </div>
 </section>
 
-{{-- ================= 10. KATEGORI BERITA ================= --}}
+{{-- ================= 10. TAMBAH PAKET / KATEGORI BERITA ================= --}}
 <section id="news-mod-kategori" class="news-module d-none">
     <div class="row g-3">
         <div class="col-lg-4" data-news-perm="manage_categories">
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-navy text-white py-3">
-                    <h6 class="mb-0 fw-bold"><i class="fas fa-tags me-2 text-warning"></i>Tambah Kategori Berita</h6>
+                    <h6 class="mb-0 fw-bold"><i class="fas fa-box-archive me-2 text-warning"></i>Tambah Paket Berita</h6>
                 </div>
                 <div class="card-body">
                     <form onsubmit="handleCreateCategory(event)" class="vstack gap-3 small">
                         <div>
-                            <label class="form-label fw-semibold">Nama Kategori *</label>
-                            <input type="text" id="cat-name" required class="form-control form-control-sm" placeholder="Contoh: Pendidikan & Riset">
+                            <label class="form-label fw-semibold">Nama Paket / Kategori *</label>
+                            <input type="text" id="cat-name" required class="form-control form-control-sm" placeholder="Contoh: Inspirasi Indonesia, Maluku Hari Ini...">
                         </div>
                         <div>
                             <label class="form-label fw-semibold">Warna Penanda</label>
                             <input type="color" id="cat-color" value="#0b3b75" class="form-control form-control-color form-control-sm">
                         </div>
                         <div>
-                            <label class="form-label fw-semibold">Deskripsi</label>
-                            <textarea id="cat-desc" rows="2" class="form-control form-control-sm" placeholder="Ruang lingkup kategori berita..."></textarea>
+                            <label class="form-label fw-semibold">Deskripsi Paket</label>
+                            <textarea id="cat-desc" rows="2" class="form-control form-control-sm" placeholder="Keterangan singkat isi paket berita..."></textarea>
                         </div>
-                        <button type="submit" class="btn btn-tvri-navy btn-sm fw-bold"><i class="fas fa-save me-1"></i> Simpan Kategori</button>
+                        <button type="submit" class="btn btn-tvri-navy btn-sm fw-bold"><i class="fas fa-save me-1"></i> Simpan Paket</button>
                     </form>
                 </div>
             </div>
         </div>
         <div class="col-lg-8">
             <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-bottom py-3">
-                    <h6 class="mb-0 fw-bold text-navy"><i class="fas fa-layer-group text-danger me-2"></i>Daftar Kategori Berita Unit Kerja Berita</h6>
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold text-navy"><i class="fas fa-layer-group text-danger me-2"></i>Daftar Nama Paket Berita Unit Kerja Berita</h6>
+                    <span id="news-paket-total-badge" class="badge bg-navy">0 Paket</span>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0 small">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Kategori</th>
+                                    <th>No.</th>
+                                    <th>Nama Paket</th>
                                     <th>Deskripsi</th>
                                     <th class="text-center">Jumlah Arsip</th>
                                     <th class="text-end">Aksi</th>
@@ -214,25 +219,25 @@
     </div>
 </section>
 
-{{-- ================= 11. FOLDER EXPLORER ================= --}}
+{{-- ================= 11. FOLDER PAKET EXPLORER ================= --}}
 <section id="news-mod-folder" class="news-module d-none">
     <div class="row g-3">
         <div class="col-lg-4">
             <div class="card border-0 shadow-sm mb-3">
                 <div class="card-header bg-navy text-white py-3 d-flex justify-content-between align-items-center">
-                    <h6 class="mb-0 fw-bold"><i class="fas fa-folder-tree me-2 text-warning"></i>Struktur Folder Arsip</h6>
+                    <h6 class="mb-0 fw-bold"><i class="fas fa-folder-tree me-2 text-warning"></i>Struktur Folder Paket</h6>
                 </div>
                 <div id="news-folder-tree" class="list-group list-group-flush small"></div>
             </div>
 
             <div class="card border-0 shadow-sm" data-news-perm="manage_folders">
                 <div class="card-header bg-white border-bottom py-2">
-                    <h6 class="mb-0 fw-bold text-navy small"><i class="fas fa-folder-plus text-danger me-1"></i> Buat Folder Baru</h6>
+                    <h6 class="mb-0 fw-bold text-navy small"><i class="fas fa-folder-plus text-danger me-1"></i> Buat Folder Paket Baru</h6>
                 </div>
                 <div class="card-body">
                     <form onsubmit="handleCreateFolder(event)" class="vstack gap-2 small">
-                        <input type="text" id="folder-name" required class="form-control form-control-sm" placeholder="Nama folder arsip...">
-                        <input type="text" id="folder-desc" class="form-control form-control-sm" placeholder="Deskripsi singkat folder">
+                        <input type="text" id="folder-name" required class="form-control form-control-sm" placeholder="Contoh: Paket Inspirasi Indonesia">
+                        <input type="text" id="folder-desc" class="form-control form-control-sm" placeholder="Deskripsi singkat folder paket">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" id="folder-restricted">
                             <label class="form-check-label" for="folder-restricted">Folder Akses Terbatas</label>
@@ -244,12 +249,16 @@
         </div>
         <div class="col-lg-8">
             <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div>
-                        <h6 id="folder-active-title" class="mb-0 fw-bold text-navy"><i class="fas fa-folder-open text-warning me-2"></i>Semua Folder Arsip</h6>
-                        <small id="folder-active-path" class="text-muted font-monospace">/2026</small>
+                        <h6 id="folder-active-title" class="mb-0 fw-bold text-navy"><i class="fas fa-folder-open text-warning me-2"></i>Semua Folder Paket</h6>
+                        <small id="folder-active-path" class="text-muted font-monospace">/{{ now()->format('Y') }}</small>
                     </div>
-                    <span id="folder-items-count" class="badge text-bg-primary">0 berkas</span>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <input type="text" id="folder-quick-search" oninput="renderFolderExplorer()" class="form-control form-control-sm" style="width:185px;" placeholder="Cari judul / nomor file...">
+                        <span id="folder-items-count" class="badge text-bg-primary">0 berkas</span>
+                        <button type="button" id="folder-upload-btn" onclick="uploadToActiveFolder()" data-news-perm="upload_archive" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-cloud-arrow-up me-1"></i> Upload ke Folder</button>
+                    </div>
                 </div>
                 <div class="card-body">
                     <div id="folder-archives-list" class="row g-3"></div>

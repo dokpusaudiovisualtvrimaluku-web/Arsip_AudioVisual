@@ -72,6 +72,11 @@ class Archive extends Model
      */
     public function toFrontendArray(): array
     {
+        $img = (string) ($this->img ?? '');
+        if ($img !== '' && str_starts_with($img, '/storage/')) {
+            $img = rtrim((string) request()->getBaseUrl(), '/').$img;
+        }
+
         $compliance = ArchivalCompliance::metadataPayload($this, $this->broadcast_date ?? $this->created_at, 'AV.01');
 
         return array_merge([
@@ -79,7 +84,7 @@ class Archive extends Model
             'dbId' => $this->id,
             'title' => $this->title,
             'desc' => $this->desc,
-            'img' => $this->img,
+            'img' => $img,
             'duration' => $this->duration,
             'broadcast_date' => $this->broadcast_date?->format('Y-m-d'),
             'file_format' => $this->file_format ?: 'MP4',

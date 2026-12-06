@@ -255,6 +255,11 @@ class KmbArchiveController extends Controller
             $thumbnailUrl = '/storage/'.$thumbStored;
         }
 
+        $folderId = $validated['kmb_folder_id'] ?? null;
+        if (! $folderId && ! empty($validated['kmb_category_id'])) {
+            $folderId = $this->findOrCreateKmbFolderForCategory((int) $validated['kmb_category_id']);
+        }
+
         $activityDate = $validated['activity_date'] ?? now()->format('Y-m-d');
         $activeYears = (int) ($validated['active_retention_years'] ?? 2);
         $inactiveYears = (int) ($validated['inactive_retention_years'] ?? 3);
@@ -269,7 +274,7 @@ class KmbArchiveController extends Controller
             'classification_code' => ! empty($validated['classification_code']) ? trim($validated['classification_code']) : 'KMB.01.01',
             'title' => $validated['title'],
             'kmb_category_id' => $validated['kmb_category_id'] ?? null,
-            'kmb_folder_id' => $validated['kmb_folder_id'] ?? null,
+            'kmb_folder_id' => $folderId,
             'media_type' => $validated['media_type'],
             'archive_section' => $validated['archive_section'],
             'platform_target' => ! empty($validated['platform_target']) ? $validated['platform_target'] : 'Multi-Platform Digital',
@@ -315,6 +320,88 @@ class KmbArchiveController extends Controller
         ], 201);
     }
 
+    public function updateArchive(Request $request, KmbArchive $kmbArchive): JsonResponse
+    {
+        $user = Auth::user();
+        if (! $user->canKmbAction('upload_archive') && ! $user->canKmbAction('delete_archive') && $kmbArchive->uploaded_by !== $user->id) {
+            return $this->forbiddenResponse('Anda tidak memiliki izin mengubah arsip KMB ini.');
+        }
+
+        $rawExternalUrl = trim((string) $request->input('external_media_url', ''));
+        if ($rawExternalUrl !== '' && ! preg_match('#^https?://#i', $rawExternalUrl)) {
+            $rawExternalUrl = 'https://'.ltrim($rawExternalUrl, '/');
+        }
+        if ($request->has('external_media_url')) {
+            $request->merge(['external_media_url' => $rawExternalUrl !== '' ? $rawExternalUrl : null]);
+        }
+
+        $validated = $request->validate([
+            'title' => ['sometimes', 'required', 'string', 'max:255'],
+            'kmb_category_id' => ['nullable', 'exists:kmb_categories,id'],
+            'kmb_folder_id' => ['nullable', 'exists:kmb_folders,id'],
+            'media_type' => ['sometimes', Rule::in(array_keys(KmbArchive::MEDIA_TYPES))],
+            'archive_section' => ['sometimes', Rule::in(array_keys(KmbArchive::SECTIONS))],
+            'platform_target' => ['nullable', 'string', 'max:120'],
+            'activity_date' => ['nullable', 'date'],
+            'production_date' => ['nullable', 'date'],
+            'publish_date' => ['nullable', 'date'],
+            'producer_name' => ['sometimes', 'required', 'string', 'max:120'],
+            'production_team' => ['nullable', 'string', 'max:120'],
+            'cameraman_name' => ['nullable', 'string', 'max:120'],
+            'editor_name' => ['nullable', 'string', 'max:120'],
+            'source_person' => ['nullable', 'string', 'max:180'],
+            'location' => ['nullable', 'string', 'max:180'],
+            'media_duration' => ['nullable', 'string', 'max:30'],
+            'file_format' => ['nullable', 'string', 'max:30'],
+            'description' => ['sometimes', 'required', 'string', 'max:4000'],
+            'keywords' => ['nullable', 'string', 'max:1000'],
+            'status' => ['sometimes', Rule::in(array_keys(KmbArchive::STATUSES))],
+            'thumbnail_url' => ['nullable', 'string', 'max:2048'],
+            'external_media_url' => ['nullable', 'string', 'max:2048'],
+            'media_file' => ['nullable', 'file', 'max:102400'],
+            'thumbnail_file' => ['nullable', 'image', 'max:4096'],
+        ]);
+
+        unset($validated['media_file'], $validated['thumbnail_file']);
+
+        if ($request->hasFile('media_file')) {
+            if ($kmbArchive->media_path && Storage::disk('local')->exists($kmbArchive->media_path)) {
+                Storage::disk('local')->delete($kmbArchive->media_path);
+            }
+            $file = $request->file('media_file');
+            $validated['media_path'] = $file->store('kmb-archives/'.date('Y/m'), 'local');
+            $validated['file_size'] = $file->getSize() ?: 0;
+            $validated['original_filename'] = $file->getClientOriginalName();
+            $validated['mime_type'] = $file->getMimeType();
+            $ext = strtoupper($file->getClientOriginalExtension());
+            if ($ext !== '') {
+                $validated['file_format'] = $ext;
+            }
+        }
+
+        if ($request->hasFile('thumbnail_file')) {
+            if ($kmbArchive->thumbnail_url && str_starts_with($kmbArchive->thumbnail_url, '/storage/kmb-thumbnails/')) {
+                Storage::disk('public')->delete(ltrim(substr($kmbArchive->thumbnail_url, strlen('/storage/')), '/'));
+            }
+            $thumbStored = $request->file('thumbnail_file')->store('kmb-thumbnails', 'public');
+            $validated['thumbnail_url'] = '/storage/'.$thumbStored;
+        }
+
+        if (empty($validated['kmb_folder_id']) && ! empty($validated['kmb_category_id'])) {
+            $validated['kmb_folder_id'] = $this->findOrCreateKmbFolderForCategory((int) $validated['kmb_category_id']);
+        }
+
+        $kmbArchive->update($validated);
+
+        $this->logActivity($request, 'EDIT_KMB', 'KmbArchive', $kmbArchive->archive_number, 'Memperbarui arsip KMB "'.$kmbArchive->title.'"');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Arsip KMB '.$kmbArchive->archive_number.' berhasil diperbarui.',
+            'data' => $this->buildPayload($user),
+        ]);
+    }
+
     public function destroyArchive(Request $request, KmbArchive $kmbArchive): JsonResponse
     {
         $user = Auth::user();
@@ -327,6 +414,11 @@ class KmbArchiveController extends Controller
         if ($kmbArchive->media_path && Storage::disk('local')->exists($kmbArchive->media_path)) {
             Storage::disk('local')->delete($kmbArchive->media_path);
         }
+
+        if ($kmbArchive->thumbnail_url && str_starts_with($kmbArchive->thumbnail_url, '/storage/kmb-thumbnails/')) {
+            Storage::disk('public')->delete(ltrim(substr($kmbArchive->thumbnail_url, strlen('/storage/')), '/'));
+        }
+
         $kmbArchive->delete();
 
         $this->logActivity($request, 'HAPUS_KMB', 'KmbArchive', $num, 'Menghapus arsip KMB "'.$title.'"');
@@ -357,6 +449,8 @@ class KmbArchiveController extends Controller
             'color' => $validated['color'] ?: '#0b1f3a',
             'description' => $validated['description'] ?? null,
         ]);
+
+        $this->findOrCreateKmbFolderForCategory($cat->id);
 
         $this->logActivity($request, 'TAMBAH_KATEGORI_KMB', 'KmbCategory', $cat->name, 'Menambahkan kategori arsip KMB.');
 
@@ -706,6 +800,33 @@ class KmbArchiveController extends Controller
             'team_stats' => $teamStats,
             'activity_stats' => $activityStats,
         ];
+    }
+
+    private function findOrCreateKmbFolderForCategory(int $categoryId): ?int
+    {
+        $category = KmbCategory::find($categoryId);
+        if (! $category) {
+            return null;
+        }
+        $baseName = trim($category->name);
+        $folderName = preg_match('/^paket\s+/i', $baseName) ? $baseName : ('Paket '.$baseName);
+        $folderPath = '/kmb/'.date('Y').'/'.Str::slug($baseName);
+
+        $existing = KmbFolder::query()
+            ->whereRaw('LOWER(name) = ?', [Str::lower($folderName)])
+            ->orWhereRaw('LOWER(name) = ?', [Str::lower($baseName)])
+            ->orWhere('path', $folderPath)
+            ->first();
+
+        if ($existing) {
+            return $existing->id;
+        }
+
+        return KmbFolder::create([
+            'name' => $folderName,
+            'path' => $folderPath,
+            'description' => 'Folder otomatis untuk '.$folderName,
+        ])->id;
     }
 
     private function generateArchiveNumber(string $section): string

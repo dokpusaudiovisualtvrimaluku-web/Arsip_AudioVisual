@@ -267,92 +267,115 @@
 
 {{-- 11. UNGGAH DOKUMEN --}}
 <section id="mod-unggah" class="ecc-module hidden space-y-6">
-    <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <div class="lg:col-span-2 bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
-            <h3 class="text-base font-bold text-white mb-1"><i class="fas fa-cloud-arrow-up text-cyan-400 mr-2"></i>Unggah Dokumen, Foto &amp; Video Program</h3>
-            <p class="text-xs text-blue-300/80 mb-4">Simpan naskah, rundown, foto produksi, atau video master ke server kearsipan TVRI Maluku.</p>
+    <div class="space-y-5">
+        <div class="bg-white border border-slate-200/90 rounded-xl shadow-sm overflow-hidden">
+            <div class="tvri-navy-header px-5 py-3.5 flex flex-wrap justify-between items-center gap-2">
+                <div>
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i class="fas fa-cloud-arrow-up text-amber-400"></i>
+                        <span>Upload Arsip Dokumen, Foto &amp; Video Program (Penyimpanan Aman)</span>
+                    </h3>
+                    <p class="text-[11px] mt-0.5">Simpan naskah, rundown, foto dokumentasi, atau video master ke server kearsipan TVRI Maluku.</p>
+                </div>
+                <span class="tvri-keep-white px-2.5 py-1 rounded bg-[#e50914] text-[10px] font-bold">Standar Arsip Bidang Program</span>
+            </div>
 
-            <form id="upload-document-form" onsubmit="handleUploadDocument(event)" class="space-y-3.5 text-xs">
-                <div>
-                    <label class="block font-semibold text-blue-200 mb-1">Program Terkait</label>
-                    <select id="doc-program-id" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400"></select>
-                </div>
-                <div>
-                    <label class="block font-semibold text-blue-200 mb-1">Judul Dokumen / Media *</label>
-                    <input type="text" id="doc-title" required placeholder="Contoh: Rundown Talkshow Maluku Membangun" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-semibold text-blue-200 mb-1">Jenis Media *</label>
-                        <select id="doc-type" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
-                            <option value="dokumen">Dokumen (PDF/Word/Excel)</option>
-                            <option value="foto">Foto Dokumentasi</option>
-                            <option value="video">Video / Preview</option>
-                        </select>
+            <div class="p-5 bg-white">
+                <form id="upload-document-form" onsubmit="handleUploadDocument(event)" class="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
+                    <div class="md:col-span-8">
+                        <label class="block font-semibold text-slate-700 mb-1">Judul Dokumen atau Kegiatan Program *</label>
+                        <input type="text" id="doc-title" required placeholder="Contoh: Rundown Talkshow Maluku Membangun Ep. 12..." class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
                     </div>
-                    <div>
-                        <label class="block font-semibold text-blue-200 mb-1">Kategori *</label>
-                        <select id="doc-category" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+                    <div class="md:col-span-4">
+                        <label class="block font-semibold text-slate-700 mb-1">Kategori / Nama Paket *</label>
+                        <select id="doc-category" required class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
                             @foreach($docCategoriesList as $cat)
                                 <option value="{{ $cat }}">{{ $cat }}</option>
                             @endforeach
                         </select>
                     </div>
-                </div>
-                <div>
-                    <label class="block font-semibold text-blue-200 mb-1">Pilih File Lokal (Maks. 50MB)</label>
-                    <input type="file" id="doc-file" class="w-full bg-[#071633] border border-dashed border-blue-600 rounded-lg px-3 py-2 text-blue-200 file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:bg-cyan-500 file:text-[#051229] file:font-bold file:text-xs">
-                </div>
-                <div>
-                    <label class="block font-semibold text-blue-200 mb-1">Atau Tautan Eksternal (Google Drive / YouTube)</label>
-                    <input type="url" id="doc-external-url" placeholder="https://drive.google.com/..." class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-semibold text-blue-200 mb-1">Kode Klasifikasi Arsip</label>
-                        <input type="text" id="doc-classification-code" placeholder="PR.02.01" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white font-mono outline-none focus:border-cyan-400">
+
+                    <div class="md:col-span-4">
+                        <label class="block font-semibold text-slate-700 mb-1">Jenis Media *</label>
+                        <select id="doc-type" required class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
+                            <option value="dokumen">Dokumen (PDF/Word/Excel)</option>
+                            <option value="foto">Foto Dokumentasi</option>
+                            <option value="video">Video / Preview</option>
+                        </select>
                     </div>
-                    <div>
-                        <label class="block font-semibold text-blue-200 mb-1">Klasifikasi Keamanan</label>
-                        <select id="doc-security-class" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+                    <div class="md:col-span-5">
+                        <label class="block font-semibold text-slate-700 mb-1">Program / Folder Penyimpanan</label>
+                        <select id="doc-program-id" class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]"></select>
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block font-semibold text-slate-700 mb-1">Tanggal Arsip</label>
+                        <input type="date" id="doc-date" value="{{ now()->format('Y-m-d') }}" class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
+                    </div>
+
+                    <div class="md:col-span-6">
+                        <label class="block font-semibold text-slate-700 mb-1">Upload File Media (Dokumen / Foto / Video — Server)</label>
+                        <input type="file" id="doc-file" class="w-full border border-slate-300 rounded-md px-2.5 py-1.5 text-slate-700 file:mr-3 file:py-1 file:px-3 file:rounded file:border file:border-slate-300 file:bg-slate-100 file:text-slate-700 file:font-semibold file:text-xs">
+                        <p class="text-[11px] text-slate-400 mt-1">Maksimal 50 MB. Tersimpan aman di penyimpanan server TVRI Maluku.</p>
+                    </div>
+                    <div class="md:col-span-6">
+                        <label class="block font-semibold text-slate-700 mb-1">Atau Tautan Media Eksternal (MP4/Gambar/Google Drive/YouTube)</label>
+                        <input type="url" id="doc-external-url" placeholder="https://..." class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
+                    </div>
+
+                    <div class="md:col-span-3">
+                        <label class="block font-semibold text-slate-700 mb-1">Kode Klasifikasi Arsip</label>
+                        <input type="text" id="doc-classification-code" placeholder="PR.02.01" class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 font-mono outline-none focus:border-[#005aa9]">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block font-semibold text-slate-700 mb-1">Klasifikasi Keamanan</label>
+                        <select id="doc-security-class" class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
                             @foreach($securityClassifications as $k => $lbl)
                                 <option value="{{ $k }}">{{ $lbl }}</option>
                             @endforeach
                         </select>
                     </div>
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                    <div>
-                        <label class="block font-semibold text-blue-200 mb-1">Retensi Aktif</label>
-                        <input type="number" id="doc-retention-active" min="0" max="100" value="2" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-2.5 py-2 text-white outline-none">
+                    <div class="md:col-span-2">
+                        <label class="block font-semibold text-slate-700 mb-1">Retensi Aktif (Thn)</label>
+                        <input type="number" id="doc-retention-active" min="0" max="100" value="2" class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
                     </div>
-                    <div>
-                        <label class="block font-semibold text-blue-200 mb-1">Retensi Inaktif</label>
-                        <input type="number" id="doc-retention-inactive" min="0" max="100" value="3" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-2.5 py-2 text-white outline-none">
+                    <div class="md:col-span-2">
+                        <label class="block font-semibold text-slate-700 mb-1">Retensi Inaktif (Thn)</label>
+                        <input type="number" id="doc-retention-inactive" min="0" max="100" value="3" class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
                     </div>
-                    <div>
-                        <label class="block font-semibold text-blue-200 mb-1">Nasib Akhir</label>
-                        <select id="doc-final-disposition" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-2.5 py-2 text-white outline-none">
+                    <div class="md:col-span-2">
+                        <label class="block font-semibold text-slate-700 mb-1">Nasib Akhir</label>
+                        <select id="doc-final-disposition" class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]">
                             @foreach($finalDispositions as $k => $lbl)
                                 <option value="{{ $k }}" {{ $k === 'dinilai_kembali' ? 'selected' : '' }}>{{ $lbl }}</option>
                             @endforeach
                         </select>
                     </div>
-                </div>
-                <div>
-                    <label class="block font-semibold text-blue-200 mb-1">Catatan</label>
-                    <textarea id="doc-notes" rows="2" placeholder="Keterangan versi atau catatan produksi..." class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400"></textarea>
-                </div>
-                <button type="submit" id="btn-submit-doc" class="w-full bg-cyan-500 hover:bg-cyan-400 text-[#051229] font-bold py-2.5 rounded-lg transition-all shadow-lg flex items-center justify-center gap-2">
-                    <i class="fas fa-cloud-arrow-up"></i> Simpan &amp; Unggah Berkas
-                </button>
-            </form>
+
+                    <div class="md:col-span-12">
+                        <label class="block font-semibold text-slate-700 mb-1">Deskripsi / Catatan Dokumen Program</label>
+                        <textarea id="doc-notes" rows="3" placeholder="Uraian lengkap isi dokumen, versi rundown, atau catatan produksi program..." class="w-full border border-slate-300 rounded-md px-3 py-2 text-slate-900 outline-none focus:border-[#005aa9]"></textarea>
+                    </div>
+
+                    <div class="md:col-span-12 flex flex-wrap justify-between items-center gap-3 pt-3 border-t border-slate-200">
+                        <span class="text-[11px] text-slate-500"><i class="fas fa-shield-halved text-[#e50914] mr-1"></i> Berkas langsung tersinkron dengan Dashboard Kearsipan &amp; Bukti Tayang Program.</span>
+                        <button type="submit" id="btn-submit-doc" class="tvri-keep-white bg-[#e50914] hover:bg-[#c20812] text-white font-bold px-5 py-2 rounded-md transition-all shadow-sm flex items-center gap-2">
+                            <i class="fas fa-cloud-arrow-up"></i> Simpan Arsip Program
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
 
-        <div class="lg:col-span-3 bg-[#0d2247] border border-blue-800/60 rounded-xl p-5 shadow-lg">
-            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-1"><i class="fas fa-clock-rotate-left text-cyan-400 mr-2"></i>Riwayat Unggahan Terbaru</h3>
-            <p class="text-xs text-blue-300/80 mb-4">Seluruh berkas yang diunggah langsung tersimpan di database &amp; storage Laravel.</p>
-            <div id="upload-recent-list" class="space-y-3 max-h-[500px] overflow-y-auto pr-1 ecc-scroll"></div>
+        <div class="bg-white border border-slate-200/90 rounded-xl shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-bold text-[#0b1f3a]"><i class="fas fa-clock-rotate-left text-[#005aa9] mr-2"></i>Riwayat Unggahan Terbaru</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Seluruh berkas yang diunggah langsung tersimpan di database &amp; storage Laravel.</p>
+                </div>
+            </div>
+            <div class="p-4">
+                <div id="upload-recent-list" class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1 ecc-scroll"></div>
+            </div>
         </div>
     </div>
 </section>
@@ -1052,5 +1075,60 @@
                 <button type="submit" class="w-full py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-[#051229] font-bold">Masuk dengan Jabatan Ini</button>
             </form>
         </div>
+    </div>
+</div>
+
+<!-- Modal: Edit Dokumen / Media Program -->
+<div id="modal-edit-document" class="fixed inset-0 z-[120] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#0c1f40] border border-blue-700/80 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl ecc-scroll">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-blue-800/70 sticky top-0 bg-[#0c1f40] z-10">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider"><i class="fas fa-pen text-cyan-400 mr-2"></i>Edit Dokumen / Media Program</h3>
+            <button onclick="closeModal('modal-edit-document')" class="text-blue-300 hover:text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="form-edit-document" onsubmit="handleUpdateDocument(event)" class="p-6 space-y-3.5 text-xs">
+            <input type="hidden" id="edoc-id">
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Judul Dokumen / Media *</label>
+                <input type="text" id="edoc-title" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+            </div>
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Program Terkait</label>
+                <select id="edoc-program-id" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Jenis Media *</label>
+                    <select id="edoc-type" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                        <option value="dokumen">Dokumen</option>
+                        <option value="foto">Foto</option>
+                        <option value="video">Video</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-blue-200 mb-1">Kategori *</label>
+                    <select id="edoc-category" required class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+                        @foreach($docCategoriesList as $cat)
+                            <option value="{{ $cat }}">{{ $cat }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Tautan Eksternal (Opsional)</label>
+                <input type="url" id="edoc-url" placeholder="https://..." class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none focus:border-cyan-400">
+            </div>
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Ganti File (Opsional, kosongkan jika tidak diubah)</label>
+                <input type="file" id="edoc-file" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none">
+            </div>
+            <div>
+                <label class="block font-semibold text-blue-200 mb-1">Catatan</label>
+                <textarea id="edoc-notes" rows="2" class="w-full bg-[#071633] border border-blue-700/70 rounded-lg px-3 py-2 text-white outline-none"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-blue-800/70">
+                <button type="button" onclick="closeModal('modal-edit-document')" class="px-4 py-2 rounded-lg border border-blue-700 text-blue-200">Batal</button>
+                <button type="submit" id="btn-edoc-save" class="px-5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-[#051229] font-bold">Simpan Perubahan</button>
+            </div>
+        </form>
     </div>
 </div>

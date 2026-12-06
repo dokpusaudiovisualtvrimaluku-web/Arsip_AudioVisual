@@ -275,12 +275,17 @@ class PromoArchiveController extends Controller
             $inactiveYears,
         );
 
+        $folderId = $validated['promo_folder_id'] ?? null;
+        if (! $folderId && ! empty($validated['promo_category_id'])) {
+            $folderId = $this->findOrCreatePromoFolderForCategory((int) $validated['promo_category_id']);
+        }
+
         $archive = PromoArchive::create([
             'archive_number' => $archiveNumber,
             'classification_code' => ! empty($validated['classification_code']) ? trim($validated['classification_code']) : 'PM.01.01',
             'title' => $validated['title'],
             'promo_category_id' => $validated['promo_category_id'] ?? null,
-            'promo_folder_id' => $validated['promo_folder_id'] ?? null,
+            'promo_folder_id' => $folderId,
             'media_type' => $validated['media_type'],
             'archive_section' => $validated['archive_section'],
             'campaign_name' => ! empty($validated['campaign_name']) ? $validated['campaign_name'] : 'Kampanye Reguler TVRI Maluku',
@@ -452,6 +457,11 @@ class PromoArchiveController extends Controller
         if ($promoArchive->media_path && Storage::disk('local')->exists($promoArchive->media_path)) {
             Storage::disk('local')->delete($promoArchive->media_path);
         }
+
+        if ($promoArchive->thumbnail_url && str_starts_with($promoArchive->thumbnail_url, '/storage/promo-thumbnails/')) {
+            Storage::disk('public')->delete(ltrim(substr($promoArchive->thumbnail_url, strlen('/storage/')), '/'));
+        }
+
         $promoArchive->delete();
 
         $this->logActivity($request, 'HAPUS_PROMO', 'PromoArchive', $num, 'Menghapus arsip promo "'.$title.'"');
@@ -494,16 +504,7 @@ class PromoArchiveController extends Controller
         ]);
 
         Storage::disk('local')->makeDirectory('promo-archives/'.$cat->slug);
-
-        $folderPath = '/promo/'.date('Y').'/'.$cat->slug;
-        PromoFolder::firstOrCreate(
-            ['path' => $folderPath],
-            [
-                'name' => $cat->name,
-                'description' => $cat->description ?: 'Folder paket otomatis untuk '.$cat->name,
-                'created_by' => $user->id,
-            ]
-        );
+        $this->findOrCreatePromoFolderForCategory($cat->id);
 
         $this->logActivity($request, 'TAMBAH_PAKET_PROMO', 'PromoCategory', $cat->name, 'Menambahkan paket promo & folder "/Arsip Promo/'.$cat->name.'"');
 
@@ -934,6 +935,33 @@ class PromoArchiveController extends Controller
             'BYTE', 'B' => (int) round($num),
             default => (int) round($num * 1048576),
         };
+    }
+
+    private function findOrCreatePromoFolderForCategory(int $categoryId): ?int
+    {
+        $category = PromoCategory::find($categoryId);
+        if (! $category) {
+            return null;
+        }
+        $baseName = trim($category->name);
+        $folderName = preg_match('/^paket\s+/i', $baseName) ? $baseName : ('Paket '.$baseName);
+        $folderPath = '/promo/'.date('Y').'/'.Str::slug($baseName);
+
+        $existing = PromoFolder::query()
+            ->whereRaw('LOWER(name) = ?', [Str::lower($folderName)])
+            ->orWhereRaw('LOWER(name) = ?', [Str::lower($baseName)])
+            ->orWhere('path', $folderPath)
+            ->first();
+
+        if ($existing) {
+            return $existing->id;
+        }
+
+        return PromoFolder::create([
+            'name' => $folderName,
+            'path' => $folderPath,
+            'description' => 'Folder otomatis untuk '.$folderName,
+        ])->id;
     }
 
     private function generateArchiveNumber(string $section): string

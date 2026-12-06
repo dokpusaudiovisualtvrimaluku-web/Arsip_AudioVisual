@@ -173,6 +173,7 @@ class NewsArchiveController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'news_category_id' => ['nullable', 'exists:news_categories,id'],
+            'category_name' => ['nullable', 'string', 'max:120'],
             'news_folder_id' => ['nullable', 'exists:news_folders,id'],
             'media_type' => ['required', Rule::in(array_keys(NewsArchive::MEDIA_TYPES))],
             'archive_section' => ['required', Rule::in(array_keys(NewsArchive::SECTIONS))],
@@ -252,6 +253,33 @@ class NewsArchiveController extends Controller
             $thumbnailUrl = '/storage/'.$thumbStored;
         }
 
+        $categoryId = $validated['news_category_id'] ?? null;
+        if (! $categoryId && ! empty($validated['category_name'])) {
+            $catName = trim($validated['category_name']);
+            if ($catName !== '') {
+                $existingCat = NewsCategory::query()
+                    ->whereRaw('LOWER(name) = ?', [Str::lower($catName)])
+                    ->first();
+
+                if ($existingCat) {
+                    $categoryId = $existingCat->id;
+                } else {
+                    $newCat = NewsCategory::create([
+                        'name' => $catName,
+                        'slug' => Str::slug($catName).'-'.random_int(10, 99),
+                        'color' => '#0b3b75',
+                        'description' => 'Kategori berita dari penginputan arsip.',
+                    ]);
+                    $categoryId = $newCat->id;
+                }
+            }
+        }
+
+        $folderId = $validated['news_folder_id'] ?? null;
+        if (! $folderId && $categoryId) {
+            $folderId = $this->findOrCreateFolderForCategory($categoryId);
+        }
+
         $archiveNumber = $this->generateArchiveNumber($validated['archive_section']);
         $coverageDate = $validated['coverage_date'] ?? now()->format('Y-m-d');
         $activeYears = (int) ($validated['active_retention_years'] ?? 2);
@@ -266,8 +294,8 @@ class NewsArchiveController extends Controller
             'archive_number' => $archiveNumber,
             'classification_code' => ! empty($validated['classification_code']) ? trim($validated['classification_code']) : 'BR.01.01',
             'title' => $validated['title'],
-            'news_category_id' => $validated['news_category_id'] ?? null,
-            'news_folder_id' => $validated['news_folder_id'] ?? null,
+            'news_category_id' => $categoryId,
+            'news_folder_id' => $folderId,
             'media_type' => $validated['media_type'],
             'archive_section' => $validated['archive_section'],
             'coverage_date' => $coverageDate,
@@ -335,6 +363,7 @@ class NewsArchiveController extends Controller
         $validated = $request->validate([
             'title' => ['sometimes', 'required', 'string', 'max:255'],
             'news_category_id' => ['nullable', 'exists:news_categories,id'],
+            'category_name' => ['nullable', 'string', 'max:120'],
             'news_folder_id' => ['nullable', 'exists:news_folders,id'],
             'media_type' => ['sometimes', Rule::in(array_keys(NewsArchive::MEDIA_TYPES))],
             'archive_section' => ['sometimes', Rule::in(array_keys(NewsArchive::SECTIONS))],
@@ -363,7 +392,30 @@ class NewsArchiveController extends Controller
             'final_disposition' => ['nullable', Rule::in(array_keys(ArchivalCompliance::FINAL_DISPOSITIONS))],
             'thumbnail_url' => ['nullable', 'string', 'max:2048'],
             'external_media_url' => ['nullable', 'url', 'max:2048'],
+            'media_file' => ['nullable', 'file', 'max:102400'],
+            'thumbnail_file' => ['nullable', 'image', 'max:4096'],
         ]);
+
+        if (empty($validated['news_category_id']) && ! empty($validated['category_name'])) {
+            $catName = trim($validated['category_name']);
+            if ($catName !== '') {
+                $existingCat = NewsCategory::query()
+                    ->whereRaw('LOWER(name) = ?', [Str::lower($catName)])
+                    ->first();
+                if ($existingCat) {
+                    $validated['news_category_id'] = $existingCat->id;
+                } else {
+                    $newCat = NewsCategory::create([
+                        'name' => $catName,
+                        'slug' => Str::slug($catName).'-'.random_int(10, 99),
+                        'color' => '#0b3b75',
+                        'description' => 'Kategori berita dari pembaruan arsip.',
+                    ]);
+                    $validated['news_category_id'] = $newCat->id;
+                }
+            }
+        }
+        unset($validated['category_name'], $validated['media_file'], $validated['thumbnail_file']);
 
         if (isset($validated['security_classification'])) {
             if (! ArchivalCompliance::canAccess($user, $validated['security_classification'], 'berita')) {
@@ -372,13 +424,41 @@ class NewsArchiveController extends Controller
             $validated['is_restricted'] = $validated['security_classification'] !== 'biasa';
         }
 
+        if ($request->hasFile('media_file')) {
+            if ($newsArchive->media_path && Storage::disk('local')->exists($newsArchive->media_path)) {
+                Storage::disk('local')->delete($newsArchive->media_path);
+            }
+            $file = $request->file('media_file');
+            $validated['media_path'] = $file->store('news-archives/'.date('Y/m'), 'local');
+            $validated['file_size'] = $file->getSize() ?: 0;
+            $validated['original_filename'] = $file->getClientOriginalName();
+            $validated['mime_type'] = $file->getMimeType();
+            $validated['file_checksum'] = ArchivalCompliance::computeChecksum('local', $validated['media_path']);
+            $ext = strtoupper($file->getClientOriginalExtension());
+            if ($ext !== '') {
+                $validated['file_format'] = $ext;
+            }
+        }
+
+        if ($request->hasFile('thumbnail_file')) {
+            if ($newsArchive->thumbnail_url && str_starts_with($newsArchive->thumbnail_url, '/storage/news-thumbnails/')) {
+                Storage::disk('public')->delete(ltrim(substr($newsArchive->thumbnail_url, strlen('/storage/')), '/'));
+            }
+            $thumbStored = $request->file('thumbnail_file')->store('news-thumbnails', 'public');
+            $validated['thumbnail_url'] = '/storage/'.$thumbStored;
+        }
+
+        if (empty($validated['news_folder_id']) && ! empty($validated['news_category_id'])) {
+            $validated['news_folder_id'] = $this->findOrCreateFolderForCategory((int) $validated['news_category_id']);
+        }
+
         $newsArchive->update($validated);
 
-        $this->logActivity($request, 'EDIT_METADATA', 'NewsArchive', $newsArchive->archive_number, 'Memperbarui metadata arsip "'.$newsArchive->title.'"');
+        $this->logActivity($request, 'EDIT_METADATA', 'NewsArchive', $newsArchive->archive_number, 'Memperbarui arsip "'.$newsArchive->title.'"');
 
         return response()->json([
             'success' => true,
-            'message' => 'Metadata arsip '.$newsArchive->archive_number.' berhasil diperbarui.',
+            'message' => 'Arsip '.$newsArchive->archive_number.' berhasil diperbarui.',
             'data' => $this->buildPayload($user),
         ]);
     }
@@ -395,6 +475,10 @@ class NewsArchiveController extends Controller
 
         if ($newsArchive->media_path && Storage::disk('local')->exists($newsArchive->media_path)) {
             Storage::disk('local')->delete($newsArchive->media_path);
+        }
+
+        if ($newsArchive->thumbnail_url && str_starts_with($newsArchive->thumbnail_url, '/storage/news-thumbnails/')) {
+            Storage::disk('public')->delete(ltrim(substr($newsArchive->thumbnail_url, strlen('/storage/')), '/'));
         }
 
         $newsArchive->delete();
@@ -428,11 +512,13 @@ class NewsArchiveController extends Controller
             'description' => $validated['description'] ?? null,
         ]);
 
-        $this->logActivity($request, 'TAMBAH_KATEGORI', 'NewsCategory', $cat->name, 'Menambahkan kategori berita baru.');
+        $this->findOrCreateFolderForCategory($cat->id);
+
+        $this->logActivity($request, 'TAMBAH_KATEGORI', 'NewsCategory', $cat->name, 'Menambahkan paket/kategori berita baru.');
 
         return response()->json([
             'success' => true,
-            'message' => 'Kategori "'.$cat->name.'" berhasil ditambahkan.',
+            'message' => 'Paket "'.$cat->name.'" & foldernya berhasil ditambahkan.',
             'data' => $this->buildPayload($user),
         ], 201);
     }
@@ -853,6 +939,37 @@ class NewsArchiveController extends Controller
             'reporter_stats' => $reporterStats,
             'production_stats' => $productionStats,
         ];
+    }
+
+    private function findOrCreateFolderForCategory(int $categoryId): ?int
+    {
+        $category = NewsCategory::find($categoryId);
+        if (! $category) {
+            return null;
+        }
+
+        $baseName = trim($category->name);
+        $folderName = preg_match('/^paket\s+/i', $baseName) ? $baseName : ('Paket '.$baseName);
+        $folderPath = '/'.date('Y').'/'.Str::slug($baseName);
+
+        $existing = NewsFolder::query()
+            ->whereRaw('LOWER(name) = ?', [Str::lower($folderName)])
+            ->orWhereRaw('LOWER(name) = ?', [Str::lower($baseName)])
+            ->orWhere('path', $folderPath)
+            ->first();
+
+        if ($existing) {
+            return $existing->id;
+        }
+
+        $folder = NewsFolder::create([
+            'name' => $folderName,
+            'path' => $folderPath,
+            'description' => 'Folder otomatis untuk '.$folderName,
+            'is_restricted' => false,
+        ]);
+
+        return $folder->id;
     }
 
     private function generateArchiveNumber(string $section): string

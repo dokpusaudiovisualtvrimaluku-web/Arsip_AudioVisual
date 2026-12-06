@@ -6,6 +6,7 @@ use App\Support\ArchivalCompliance;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class NewsArchive extends Model
 {
@@ -111,11 +112,59 @@ class NewsArchive extends Model
         return $this->hasMany(NewsLoan::class)->latest('id');
     }
 
+    public function isImageMedia(): bool
+    {
+        if (str_starts_with(strtolower((string) $this->mime_type), 'image/')) {
+            return true;
+        }
+
+        $candidate = (string) ($this->media_path ?: $this->original_filename ?: $this->file_format);
+
+        return (bool) preg_match('/\.(jpe?g|png|gif|webp|bmp|svg)$/i', $candidate)
+            || in_array(strtoupper((string) $this->file_format), ['JPG', 'JPEG', 'PNG', 'GIF', 'WEBP', 'BMP', 'SVG'], true);
+    }
+
+    public function resolvedThumbnailUrl(?string $mediaUrl = null): ?string
+    {
+        $baseUrl = rtrim((string) request()->getBaseUrl(), '/');
+        $raw = trim((string) ($this->thumbnail_url ?? ''));
+
+        if ($raw !== '') {
+            if (preg_match('#^(https?:)?//#i', $raw) || str_starts_with($raw, 'data:')) {
+                return $raw;
+            }
+
+            $cleanPath = '/'.ltrim(str_replace('\\', '/', $raw), '/');
+            if (str_starts_with($cleanPath, '/storage/')) {
+                $relative = ltrim(substr($cleanPath, strlen('/storage/')), '/');
+                if (Storage::disk('public')->exists($relative)) {
+                    return $baseUrl.$cleanPath;
+                }
+            } else {
+                return $baseUrl.$cleanPath;
+            }
+        }
+
+        if ($this->media_path && $this->isImageMedia() && $mediaUrl) {
+            return $mediaUrl;
+        }
+
+        if ($raw !== '') {
+            $cleanPath = '/'.ltrim(str_replace('\\', '/', $raw), '/');
+
+            return $baseUrl.$cleanPath;
+        }
+
+        return null;
+    }
+
     public function toFrontendArray(): array
     {
+        $baseUrl = rtrim((string) request()->getBaseUrl(), '/');
         $mediaUrl = $this->media_path
-            ? route('api.berita.media', ['newsArchive' => $this->id])
+            ? $baseUrl.route('api.berita.media', ['newsArchive' => $this->id], false)
             : $this->external_media_url;
+        $thumbnailUrl = $this->resolvedThumbnailUrl($mediaUrl);
 
         $compliance = ArchivalCompliance::metadataPayload(
             $this,
@@ -154,10 +203,11 @@ class NewsArchive extends Model
             'status' => $this->status,
             'status_label' => self::STATUSES[$this->status] ?? $this->status,
             'is_restricted' => $this->is_restricted,
-            'thumbnail_url' => $this->thumbnail_url,
+            'thumbnail_url' => $thumbnailUrl,
             'media_url' => $mediaUrl,
             'external_media_url' => $this->external_media_url,
             'is_private_file' => (bool) $this->media_path,
+            'is_image_media' => $this->isImageMedia(),
             'original_filename' => $this->original_filename,
             'mime_type' => $this->mime_type,
             'uploaded_by' => $this->uploaded_by,

@@ -230,7 +230,7 @@ class ArchivalComplianceTest extends TestCase
         ]);
         $paketPromoRes->assertCreated()->assertJsonPath('success', true);
         Storage::disk('local')->assertExists('promo-archives/promo-ramadhan-maluku');
-        $this->assertDatabaseHas('promo_folders', ['name' => 'Promo Ramadhan Maluku']);
+        $this->assertDatabaseHas('promo_folders', ['name' => 'Paket Promo Ramadhan Maluku']);
 
         $createdCat = collect($paketPromoRes->json('data.categories'))->firstWhere('name', 'Promo Ramadhan Maluku');
         $this->assertNotNull($createdCat);

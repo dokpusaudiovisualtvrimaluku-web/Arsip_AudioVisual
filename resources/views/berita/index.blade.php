@@ -89,7 +89,21 @@
         }
         .news-kpi-card { transition: transform 0.15s ease, box-shadow 0.15s ease; }
         .news-kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(11,31,58,0.08) !important; }
-        .archive-card-thumb { height: 155px; object-fit: cover; background: #0b1f3a; }
+        .archive-card-thumb-wrap {
+            height: 112px;
+            background: linear-gradient(135deg, #0b1f3a 0%, #153159 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 4px;
+        }
+        .archive-card-thumb {
+            max-height: 104px;
+            width: 100%;
+            object-fit: contain;
+            border-radius: 4px;
+        }
     </style>
 </head>
 <body>
@@ -182,12 +196,14 @@
 
                 <div class="news-nav-group">Klasifikasi &amp; Eksplorasi</div>
                 <button onclick="switchNewsModule('pencarian')" id="nnav-pencarian" class="news-nav-item"><i class="fas fa-magnifying-glass fa-fw"></i> Pencarian Arsip</button>
+                <button onclick="switchNewsModule('kategori')" id="nnav-kategori" class="news-nav-item"><i class="fas fa-box-archive fa-fw"></i> Tambah Paket</button>
+                <button onclick="switchNewsModule('folder')" id="nnav-folder" class="news-nav-item"><i class="fas fa-folder-tree fa-fw"></i> Folder Paket</button>
                 <button onclick="switchNewsModule('upload')" id="nnav-upload" class="news-nav-item"><i class="fas fa-cloud-arrow-up fa-fw"></i> Upload Arsip Baru</button>
 
                 <div class="news-nav-group">Sirkulasi, Laporan &amp; Admin</div>
                 <button onclick="switchNewsModule('bukti_tayang')" id="nnav-bukti_tayang" class="news-nav-item"><i class="fas fa-circle-check fa-fw"></i> Bukti Tayang</button>
-                <a href="https://drive.google.com/drive/folders/1kMgrZnv6EKxhDc5wMfIetVj4lfy7kDq4" target="_blank" rel="noopener noreferrer" id="nnav-bukti-mhi" class="news-nav-item text-decoration-none"><i class="fab fa-google-drive fa-fw text-warning"></i> <span>Data Laporan Digital</span> <span class="badge bg-warning text-dark ms-auto news-realtime-year-pill" style="font-size:9px;">{{ now()->format('Y') }}</span></a>
-                <button onclick="switchNewsModule('metadata')" id="nnav-metadata" class="news-nav-item"><i class="fas fa-microchip fa-fw"></i> Metadata</button>
+                <a href="https://drive.google.com/drive/folders/1kMgrZnv6EKxhDc5wMfIetVj4lfy7kDq4" target="_blank" rel="noopener noreferrer" id="nnav-bukti-mhi" class="news-nav-item text-decoration-none"><i class="fab fa-google-drive fa-fw text-warning"></i> <span>Data Laporan Digital</span></a>
+                <button onclick="switchNewsModule('metadata')" id="nnav-metadata" class="news-nav-item"><i class="fas fa-microchip fa-fw"></i> Meta Data</button>
                 <button onclick="switchNewsModule('peminjaman')" id="nnav-peminjaman" class="news-nav-item"><i class="fas fa-hand-holding fa-fw"></i> Peminjaman Arsip</button>
                 <button onclick="switchNewsModule('pengembalian')" id="nnav-pengembalian" class="news-nav-item"><i class="fas fa-rotate-left fa-fw"></i> Pengembalian Arsip</button>
                 <button onclick="switchNewsModule('laporan')" id="nnav-laporan" class="news-nav-item"><i class="fas fa-file-pdf fa-fw"></i> Laporan Arsip</button>

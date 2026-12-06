@@ -84,7 +84,8 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Kategori Berita</label>
-                    <select id="up-category" class="form-select form-select-sm"></select>
+                    <input type="text" id="up-category" list="up-category-list" class="form-control form-control-sm" placeholder="Ketik atau pilih kategori berita...">
+                    <datalist id="up-category-list"></datalist>
                 </div>
 
                 <div class="col-md-3">
@@ -421,11 +422,12 @@
                     @endfor
                 </select>
                 <input type="text" id="news-bukti-search" oninput="renderNewsBuktiTayang()" class="form-control form-control-sm" style="width:200px;" placeholder="Cari nomor / judul / reporter...">
-                <a href="https://drive.google.com/drive/folders/1kMgrZnv6EKxhDc5wMfIetVj4lfy7kDq4" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-navy fw-bold"><i class="fab fa-google-drive text-warning me-1"></i> Data Laporan Digital <span id="news-digital-year-tag" class="badge bg-warning text-dark ms-1">{{ now()->format('Y') }}</span></a>
+                <a href="https://drive.google.com/drive/folders/1kMgrZnv6EKxhDc5wMfIetVj4lfy7kDq4" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-tvri-navy fw-bold"><i class="fab fa-google-drive text-warning me-1"></i> Data Laporan Digital</a>
                 <a href="https://www.youtube.com/@pusatdatatvrimaluku" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-danger fw-bold"><i class="fab fa-youtube me-1"></i> YouTube</a>
-                <button onclick="switchNewsModule('upload')" data-news-perm="upload_archive" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-plus me-1"></i> Tambah Bukti Tayang</button>
+                <button onclick="openUploadFromNewsBukti()" data-news-perm="upload_archive" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-plus me-1"></i> Tambah Bukti Tayang</button>
             </div>
         </div>
+        <div id="news-bukti-folder-bar" class="d-none px-3 py-2 bg-light border-bottom d-flex flex-wrap align-items-center gap-2 small"></div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0 small">
@@ -707,6 +709,131 @@
                     </div>
                 </form>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Edit Arsip Berita -->
+<div class="modal fade" id="modalNewsEdit" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-navy text-white">
+                <h6 id="news-edit-modal-title" class="modal-title fw-bold"><i class="fas fa-pen me-2 text-warning"></i>Edit Arsip Berita</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="form-news-edit" onsubmit="handleUpdateNewsArchive(event)">
+                <div class="modal-body small">
+                    <input type="hidden" id="ed-id">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold">Judul Berita atau Kegiatan *</label>
+                            <input type="text" id="ed-title" required class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Kategori Berita / Nama Paket</label>
+                            <input type="text" id="ed-category" list="up-category-list" class="form-control form-control-sm" placeholder="Ketik atau pilih kategori / paket...">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Jenis Media *</label>
+                            <select id="ed-media-type" required class="form-select form-select-sm">
+                                @foreach($mediaTypes as $k => $lbl)
+                                    <option value="{{ $k }}">{{ $lbl }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Seksi Arsip *</label>
+                            <select id="ed-section" required class="form-select form-select-sm">
+                                @foreach($sectionsList as $k => $lbl)
+                                    <option value="{{ $k }}">{{ $lbl }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Folder Penyimpanan</label>
+                            <select id="ed-folder" class="form-select form-select-sm"></select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Status Arsip</label>
+                            <select id="ed-status" class="form-select form-select-sm">
+                                @foreach($statusesList as $k => $lbl)
+                                    <option value="{{ $k }}">{{ $lbl }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tanggal Peliputan *</label>
+                            <input type="date" id="ed-coverage-date" required class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tanggal Produksi</label>
+                            <input type="date" id="ed-production-date" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tanggal Penayangan</label>
+                            <input type="date" id="ed-broadcast-date" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Nama Reporter *</label>
+                            <input type="text" id="ed-reporter" required class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Nama Kamerawan</label>
+                            <input type="text" id="ed-cameraman" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Nama Editor Berita</label>
+                            <input type="text" id="ed-editor" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Narasumber</label>
+                            <input type="text" id="ed-source" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Lokasi Peliputan</label>
+                            <input type="text" id="ed-location" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-semibold">Durasi Media</label>
+                            <input type="text" id="ed-duration" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-semibold">Format File</label>
+                            <input type="text" id="ed-format" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Ganti File Media (Opsional)</label>
+                            <input type="file" id="ed-media-file" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Tautan Media Eksternal</label>
+                            <input type="url" id="ed-external-url" class="form-control form-control-sm" placeholder="https://...">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Ganti Thumbnail (Opsional)</label>
+                            <input type="file" id="ed-thumb-file" accept="image/*" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Kata Kunci</label>
+                            <input type="text" id="ed-keywords" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Deskripsi Berita *</label>
+                            <textarea id="ed-description" required rows="3" class="form-control form-control-sm"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="ed-restricted">
+                                <label class="form-check-label fw-semibold text-danger" for="ed-restricted">Arsip Akses Terbatas / Investigasi</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" id="btn-news-edit-submit" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-save me-1"></i> Simpan Perubahan</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
