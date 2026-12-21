@@ -20,6 +20,8 @@ class PromoCategory extends Model
             'id' => $this->id,
             'name' => $this->name,
             'slug' => $this->slug,
+            'folder_path' => '/Arsip Promo/'.$this->name,
+            'storage_dir' => 'promo-archives/'.$this->slug,
             'color' => $this->color,
             'description' => $this->description,
             'archives_count' => $this->archives_count ?? $this->archives()->count(),

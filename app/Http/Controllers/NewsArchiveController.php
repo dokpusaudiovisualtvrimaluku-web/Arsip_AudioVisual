@@ -266,7 +266,7 @@ class NewsArchiveController extends Controller
                 } else {
                     $newCat = NewsCategory::create([
                         'name' => $catName,
-                        'slug' => Str::slug($catName) . '-' . random_int(10, 99),
+                        'slug' => Str::slug($catName).'-'.random_int(10, 99),
                         'color' => '#0b3b75',
                         'description' => 'Kategori berita dari penginputan arsip.',
                     ]);
@@ -407,7 +407,7 @@ class NewsArchiveController extends Controller
                 } else {
                     $newCat = NewsCategory::create([
                         'name' => $catName,
-                        'slug' => Str::slug($catName) . '-' . random_int(10, 99),
+                        'slug' => Str::slug($catName).'-'.random_int(10, 99),
                         'color' => '#0b3b75',
                         'description' => 'Kategori berita dari pembaruan arsip.',
                     ]);
@@ -429,7 +429,7 @@ class NewsArchiveController extends Controller
                 Storage::disk('local')->delete($newsArchive->media_path);
             }
             $file = $request->file('media_file');
-            $validated['media_path'] = $file->store('news-archives/' . date('Y/m'), 'local');
+            $validated['media_path'] = $file->store('news-archives/'.date('Y/m'), 'local');
             $validated['file_size'] = $file->getSize() ?: 0;
             $validated['original_filename'] = $file->getClientOriginalName();
             $validated['mime_type'] = $file->getMimeType();
@@ -445,7 +445,7 @@ class NewsArchiveController extends Controller
                 Storage::disk('public')->delete(ltrim(substr($newsArchive->thumbnail_url, strlen('/storage/')), '/'));
             }
             $thumbStored = $request->file('thumbnail_file')->store('news-thumbnails', 'public');
-            $validated['thumbnail_url'] = '/storage/' . $thumbStored;
+            $validated['thumbnail_url'] = '/storage/'.$thumbStored;
         }
 
         if (empty($validated['news_folder_id']) && ! empty($validated['news_category_id'])) {
@@ -454,11 +454,11 @@ class NewsArchiveController extends Controller
 
         $newsArchive->update($validated);
 
-        $this->logActivity($request, 'EDIT_METADATA', 'NewsArchive', $newsArchive->archive_number, 'Memperbarui arsip "' . $newsArchive->title . '"');
+        $this->logActivity($request, 'EDIT_METADATA', 'NewsArchive', $newsArchive->archive_number, 'Memperbarui arsip "'.$newsArchive->title.'"');
 
         return response()->json([
             'success' => true,
-            'message' => 'Arsip ' . $newsArchive->archive_number . ' berhasil diperbarui.',
+            'message' => 'Arsip '.$newsArchive->archive_number.' berhasil diperbarui.',
             'data' => $this->buildPayload($user),
         ]);
     }
@@ -518,7 +518,7 @@ class NewsArchiveController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Paket "' . $cat->name . '" & foldernya berhasil ditambahkan.',
+            'message' => 'Paket "'.$cat->name.'" & foldernya berhasil ditambahkan.',
             'data' => $this->buildPayload($user),
         ], 201);
     }
@@ -949,8 +949,8 @@ class NewsArchiveController extends Controller
         }
 
         $baseName = trim($category->name);
-        $folderName = preg_match('/^paket\s+/i', $baseName) ? $baseName : ('Paket ' . $baseName);
-        $folderPath = '/' . date('Y') . '/' . Str::slug($baseName);
+        $folderName = preg_match('/^paket\s+/i', $baseName) ? $baseName : ('Paket '.$baseName);
+        $folderPath = '/'.date('Y').'/'.Str::slug($baseName);
 
         $existing = NewsFolder::query()
             ->whereRaw('LOWER(name) = ?', [Str::lower($folderName)])
@@ -965,7 +965,7 @@ class NewsArchiveController extends Controller
         $folder = NewsFolder::create([
             'name' => $folderName,
             'path' => $folderPath,
-            'description' => 'Folder otomatis untuk ' . $folderName,
+            'description' => 'Folder otomatis untuk '.$folderName,
             'is_restricted' => false,
         ]);
 

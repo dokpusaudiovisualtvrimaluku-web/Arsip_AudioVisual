@@ -142,14 +142,14 @@ class PromoArchive extends Model
                 return $raw;
             }
 
-            $cleanPath = '/' . ltrim(str_replace('\\', '/', $raw), '/');
+            $cleanPath = '/'.ltrim(str_replace('\\', '/', $raw), '/');
             if (str_starts_with($cleanPath, '/storage/')) {
                 $relative = ltrim(substr($cleanPath, strlen('/storage/')), '/');
                 if (Storage::disk('public')->exists($relative)) {
-                    return $baseUrl . $cleanPath;
+                    return $baseUrl.$cleanPath;
                 }
             } else {
-                return $baseUrl . $cleanPath;
+                return $baseUrl.$cleanPath;
             }
         }
 
@@ -158,9 +158,9 @@ class PromoArchive extends Model
         }
 
         if ($raw !== '') {
-            $cleanPath = '/' . ltrim(str_replace('\\', '/', $raw), '/');
+            $cleanPath = '/'.ltrim(str_replace('\\', '/', $raw), '/');
 
-            return $baseUrl . $cleanPath;
+            return $baseUrl.$cleanPath;
         }
 
         return null;
@@ -170,7 +170,7 @@ class PromoArchive extends Model
     {
         $baseUrl = rtrim((string) request()->getBaseUrl(), '/');
         $mediaUrl = $this->media_path
-            ? $baseUrl . route('api.promo.media', ['promoArchive' => $this->id], false)
+            ? $baseUrl.route('api.promo.media', ['promoArchive' => $this->id], false)
             : $this->external_media_url;
         $thumbnailUrl = $this->resolvedThumbnailUrl($mediaUrl);
 

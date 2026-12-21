@@ -19,26 +19,19 @@
     };
 
     const PROMO_COLLECTIONS = {
-        video: { title: 'Arsip Video Promo', subtitle: 'Koleksi video promosi, trailer, bumper acara, dan cuplikan tayangan', filter: a => a.media_type === 'video' },
-        audio: { title: 'Arsip Audio Promo', subtitle: 'Rekaman audio, spot iklan, voiceover, dan jingle promosi', filter: a => a.media_type === 'audio' },
-        foto: { title: 'Arsip Foto Promo', subtitle: 'Foto kegiatan promosi, roadshow, dan dokumentasi publikasi', filter: a => a.media_type === 'foto' },
-        desain: { title: 'Arsip Desain Grafis', subtitle: 'Poster, banner, flyer, key visual, dan desain jadwal tayang digital', filter: a => a.media_type === 'desain' || a.archive_section === 'desain' },
-        produksi: { title: 'Arsip Produksi Promo', subtitle: 'Dokumentasi hasil produksi materi promosi, creative brief, dan media plan', filter: a => a.archive_section === 'produksi' || a.media_type === 'dokumen' },
-        ilm: { title: 'Arsip Iklan Layanan Masyarakat (ILM)', subtitle: 'Koleksi iklan layanan masyarakat dan kampanye publik TVRI Maluku', filter: a => a.archive_section === 'ilm' },
-        kampanye: { title: 'Kampanye & Jadwal Tayang Promo', subtitle: 'Seluruh materi kampanye promosi aktif beserta periode jadwal tayang', filter: a => a.status === 'tayang_aktif' || a.archive_section === 'kampanye' || !!a.broadcast_start_date },
+        produksi: { title: 'Arsip Produksi Promo', subtitle: 'Dokumentasi hasil produksi materi promosi yang tersinkron otomatis per folder paket', filter: () => true },
     };
 
     const PROMO_MOD_TITLES = {
         dashboard: ['Dashboard Arsip Bidang Promo', 'Statistik materi promosi, pertumbuhan arsip, kontribusi tim kreatif, dan distribusi publikasi'],
-        kategori: ['Kategori Promo', 'Pengelompokan materi promosi, ILM, audio, dan desain grafis'],
-        folder: ['Folder Explorer', 'Pengelolaan struktur folder arsip Bidang Promo TVRI Maluku'],
         pencarian: ['Pencarian Arsip', 'Pencarian materi promosi berdasarkan metadata kampanye dan kanal distribusi'],
+        tambah_paket: ['Tambah Paket Promo', 'Kelola daftar nama paket promo dan unggah arsip langsung sesuai folder paket ke Arsip Produksi & Bukti Tayang'],
         upload: ['Upload Arsip Baru', 'Unggah video promo, audio, foto, desain grafis/poster, dan dokumen kampanye'],
-        sirkulasi: ['Peminjaman & Pengembalian', 'Sirkulasi peminjaman materi promosi antar unit kerja'],
+        sirkulasi: ['Pengambilan Video', 'Pencatatan pengambilan dan pengembalian video materi promosi antar unit kerja'],
+        bukti_tayang: ['Bukti Tayang Bidang Promo', 'Dokumentasi dan verifikasi bukti penayangan materi promosi TVRI Maluku'],
         laporan: ['Laporan Arsip Promo', 'Rekap inventaris, cetak PDF resmi, dan backup database JSON'],
         bukti_tayang: ['Bukti Tayang Bidang Promo', 'Verifikasi penayangan materi promosi per folder paket dan kampanye'],
         metadata: ['Meta Data & Google Drive Promo', 'Indeks metadata teknis materi promosi dan akses cepat Google Drive TVRI Maluku'],
-        pengguna: ['Manajemen Pengguna Promo', 'Pengaturan akun dan 9 jabatan Bidang Promo TVRI Maluku'],
     };
 
     let prmChartGrowth = null, prmChartMat = null, prmChartTeams = null, prmChartDist = null;
@@ -180,31 +173,48 @@
         const folders = PROMO_STATE.folders || [];
         const archives = PROMO_STATE.archives || [];
 
+        const catOpts = cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
         const sCat = document.getElementById('psearch-cat');
-        if (sCat) sCat.innerHTML = `<option value="all">Semua Kategori</option>` + cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+        if (sCat) { const cur = sCat.value || 'all'; sCat.innerHTML = `<option value="all">Semua Kategori</option>${catOpts}`; sCat.value = cur; }
+        const colPkg = document.getElementById('prm-collection-package');
+        if (colPkg) { const cur = colPkg.value || 'all'; colPkg.innerHTML = `<option value="all">Semua Paket</option>${catOpts}`; colPkg.value = cur; }
+        const buktiPkg = document.getElementById('promo-bukti-package');
+        if (buktiPkg) { const cur = buktiPkg.value || 'all'; buktiPkg.innerHTML = `<option value="all">Semua Paket</option>${catOpts}`; buktiPkg.value = cur; }
         const upCat = document.getElementById('pup-cat');
-        if (upCat) upCat.innerHTML = `<option value="">-- Pilih Kategori --</option>` + cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+        if (upCat) { const cur = upCat.value || ''; upCat.innerHTML = `<option value="">-- Pilih Paket / Kategori --</option>${catOpts}`; upCat.value = cur; }
         const pmCat = document.getElementById('pm-category-id');
-        if (pmCat) pmCat.innerHTML = `<option value="">Promo Program (Umum)</option>` + cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+        if (pmCat) { const cur = pmCat.value || ''; pmCat.innerHTML = `<option value="">Promo Program (Umum)</option>${catOpts}`; pmCat.value = cur; }
         const upFol = document.getElementById('pup-folder');
-        if (upFol) upFol.innerHTML = `<option value="">-- Root Promo --</option>` + folders.map(f => `<option value="${f.id}">${esc(cleanPromoFolderName(f.name))}</option>`).join('');
-        const loanSel = document.getElementById('ploan-archive');
-        if (loanSel) loanSel.innerHTML = archives.map(a => `<option value="${a.id}">[${esc(a.archive_number)}] ${esc(a.title)}</option>`).join('');
+        if (upFol) { const cur = upFol.value || ''; upFol.innerHTML = `<option value="">-- Root Promo --</option>` + folders.map(f => `<option value="${f.id}">${esc(f.name)} (${esc(f.path)})</option>`).join(''); upFol.value = cur; }
+        const loanList = document.getElementById('ploan-archive-options');
+        if (loanList) loanList.innerHTML = archives.map(a => `<option value="[${esc(a.archive_number)}] ${esc(a.title)}"></option>`).join('');
+    }
+
+    function initPromoRealtimeYears() {
+        const currentYear = String(new Date().getFullYear());
+        document.querySelectorAll('.promo-year-select').forEach(sel => {
+            Array.from(sel.options).forEach(opt => {
+                if (opt.value === currentYear && !opt.textContent.includes('Sekarang')) {
+                    opt.textContent = `${currentYear} (Sekarang)`;
+                }
+            });
+        });
     }
 
     function renderAllPromo() {
         applyPromoPermissions();
         populatePromoSelects();
+        initPromoRealtimeYears();
         renderPromoDashboard();
+        renderPromoProduksiFolders(document.getElementById('prm-collection-package')?.value || 'all');
         if (PROMO_COLLECTIONS[PROMO_ACTIVE_MOD]) renderPromoCollection();
-        renderPromoCategories();
-        renderPromoFolders();
+        renderPromoTambahPaket();
         renderPromoSearch();
         renderPromoLoans();
+        renderPromoBuktiTayang();
         renderPromoReport();
         renderPromoBuktiTayang();
         renderPromoMetadata();
-        renderPromoUsers();
     }
 
     function renderPromoDashboard() {
@@ -295,16 +305,66 @@
         }
     }
 
-    let PROMO_COL_ACTIVE_FOLDER = 'all';
+    function renderPromoProduksiFolders(activePkgId) {
+        const container = document.getElementById('prm-produksi-folders');
+        if (!container) return;
+        const cats = PROMO_STATE.categories || [];
+        const allArchives = PROMO_STATE.archives || [];
+        const isAll = !activePkgId || activePkgId === 'all';
+        const activeCat = !isAll ? cats.find(c => String(c.id) === String(activePkgId)) : null;
 
-    function selectPromoColFolder(name) { PROMO_COL_ACTIVE_FOLDER = (PROMO_COL_ACTIVE_FOLDER === name) ? 'all' : (name || 'all'); renderPromoCollection(); }
-    function openUploadFromPromoCollection() {
-        switchPromoModule('upload');
-        if (PROMO_COL_ACTIVE_FOLDER && PROMO_COL_ACTIVE_FOLDER !== 'all') {
-            const cat = (PROMO_STATE.categories || []).find(c => String(c.name || '').toLowerCase() === PROMO_COL_ACTIVE_FOLDER.toLowerCase());
-            if (cat && document.getElementById('pup-cat')) document.getElementById('pup-cat').value = cat.id;
+        const pathEl = document.getElementById('prm-produksi-folder-path');
+        if (pathEl) pathEl.textContent = activeCat ? (activeCat.folder_path || `/Arsip Promo/${activeCat.name}`) : '/Arsip Promo/Semua Paket';
+
+        const actEl = document.getElementById('prm-produksi-folder-action');
+        if (actEl) {
+            actEl.innerHTML = activeCat && hasPromoPerm('upload_archive')
+                ? `<button type="button" onclick="openPromoUploadForPackage(${activeCat.id})" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-cloud-arrow-up me-1"></i> Upload ke ${esc(activeCat.name)}</button>`
+                : `<small class="text-muted">Folder otomatis sinkron dari menu Tambah Paket</small>`;
         }
-        document.getElementById('pup-title')?.focus();
+
+        const allCard = `
+            <div class="col-6 col-md-4 col-xl-3">
+                <button type="button" onclick="selectPromoProduksiFolder('all')" class="btn btn-sm w-100 text-start p-2 border rounded-3 d-flex align-items-center gap-2 ${isAll ? 'bg-navy text-white border-navy shadow-sm' : 'bg-white text-navy'}">
+                    <span class="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width:32px;height:32px;background:rgba(229,9,20,0.12);"><i class="fas fa-folder-open text-danger"></i></span>
+                    <div class="overflow-hidden">
+                        <div class="fw-bold text-truncate" style="font-size:12px;">Semua Paket</div>
+                        <div class="${isAll ? 'text-white-50' : 'text-muted'}" style="font-size:10.5px;">${allArchives.length} arsip</div>
+                    </div>
+                </button>
+            </div>
+        `;
+
+        const catCards = cats.map(c => {
+            const count = allArchives.filter(a => String(a.promo_category_id || '') === String(c.id)).length;
+            const isActive = String(activePkgId) === String(c.id);
+            const col = c.color || '#0b3b75';
+            return `
+                <div class="col-6 col-md-4 col-xl-3">
+                    <button type="button" onclick="selectPromoProduksiFolder(${c.id})" class="btn btn-sm w-100 text-start p-2 border rounded-3 d-flex align-items-center gap-2 ${isActive ? 'bg-navy text-white border-navy shadow-sm' : 'bg-white text-navy'}">
+                        <span class="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width:32px;height:32px;background:${esc(col)}22;"><i class="fas ${isActive ? 'fa-folder-open' : 'fa-folder'}" style="color:${esc(col)};"></i></span>
+                        <div class="overflow-hidden">
+                            <div class="fw-bold text-truncate" style="font-size:12px;" title="${esc(c.name)}">${esc(c.name)}</div>
+                            <div class="${isActive ? 'text-white-50' : 'text-muted'}" style="font-size:10.5px;">${count} arsip</div>
+                        </div>
+                    </button>
+                </div>
+            `;
+        }).join('');
+
+        container.innerHTML = allCard + catCards;
+    }
+
+    function selectPromoProduksiFolder(catId) {
+        const sel = document.getElementById('prm-collection-package');
+        if (sel) sel.value = String(catId);
+        renderPromoCollection();
+    }
+
+    function openPromoFolderInProduksi(catId) {
+        const sel = document.getElementById('prm-collection-package');
+        if (sel) sel.value = String(catId);
+        switchPromoModule('produksi');
     }
 
     function renderPromoCollection() {
@@ -312,43 +372,83 @@
         if (!cfg) return;
         document.getElementById('prm-collection-title').textContent = cfg.title;
         document.getElementById('prm-collection-subtitle').textContent = cfg.subtitle;
+        const pkgId = document.getElementById('prm-collection-package')?.value || 'all';
         const q = (document.getElementById('prm-collection-search')?.value || '').trim().toLowerCase();
-        let list = (PROMO_STATE.archives || []).filter(cfg.filter);
-        if (q) list = list.filter(a => (a.title + ' ' + a.archive_number + ' ' + a.campaign_name + ' ' + (a.keywords || '')).toLowerCase().includes(q));
 
-        const fbar = document.getElementById('prm-collection-folder-bar');
-        if (fbar) {
-            const counts = {};
-            (PROMO_STATE.categories || []).forEach(c => { const n = String(c.name || '').trim(); if (n && !/^(paket\s+)?umum(\s+promo)?$/i.test(n)) counts[n] = 0; });
-            list.forEach(a => { const p = (a.category_name || '').trim(); if (p && !/^(paket\s+)?umum(\s+promo)?$/i.test(p)) counts[p] = (counts[p] || 0) + 1; });
-            if (Object.keys(counts).length > 0) {
-                if (PROMO_COL_ACTIVE_FOLDER !== 'all' && !(PROMO_COL_ACTIVE_FOLDER in counts)) PROMO_COL_ACTIVE_FOLDER = 'all';
-                const chips = Object.entries(counts)
-                    .sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true, sensitivity: 'base' }))
-                    .map(([name, count]) => {
-                        const active = PROMO_COL_ACTIVE_FOLDER === name;
-                        return `<button type="button" data-paket="${esc(name)}" onclick="selectPromoColFolder(this.dataset.paket)" class="btn btn-sm py-0 px-2 fw-semibold ${active ? 'btn-tvri-red' : 'btn-white bg-white border text-navy'}" style="font-size:11.5px;"><i class="fas fa-folder${active ? '-open' : ''} me-1 text-warning"></i>${esc(formatPromoPaketFolder(name))} <span class="badge ${active ? 'bg-light text-danger' : 'bg-navy-subtle text-navy'} ms-1">${count}</span></button>`;
-                    }).join('');
-                fbar.innerHTML = `
-                    <span class="text-muted fw-semibold" style="font-size:11px;"><i class="fas fa-folder-tree me-1 text-navy"></i>Folder Paket:</span>
-                    ${chips}
-                `;
-                fbar.classList.remove('d-none');
-            } else {
-                fbar.innerHTML = '';
-                fbar.classList.add('d-none');
+        renderPromoProduksiFolders(pkgId);
+
+        let list = (PROMO_STATE.archives || []).filter(cfg.filter);
+        if (pkgId !== 'all') list = list.filter(a => String(a.promo_category_id || '') === String(pkgId));
+        if (q) list = list.filter(a => (a.title + ' ' + a.archive_number + ' ' + (a.category_name || '') + ' ' + a.campaign_name + ' ' + (a.keywords || '')).toLowerCase().includes(q));
+        document.getElementById('prm-collection-grid').innerHTML = list.length ? list.map(a => buildPromoCard(a)).join('')
+            : `<div class="col-12 text-center py-5 text-muted small">Belum ada materi promosi pada folder paket ini.</div>`;
+    }
+
+    function renderPromoTambahPaket() {
+        const cats = PROMO_STATE.categories || [];
+        const badge = document.getElementById('prm-paket-count-badge');
+        if (badge) badge.textContent = `${cats.length} Paket`;
+        const canDel = hasPromoPerm('manage_categories');
+        const canUpload = hasPromoPerm('upload_archive');
+        const tbody = document.getElementById('prm-paket-tbody');
+        if (!tbody) return;
+
+        tbody.innerHTML = cats.length ? cats.map((c, idx) => {
+            const num = String(idx + 1).padStart(2, '0');
+            const col = c.color || '#0b3b75';
+            return `
+                <tr>
+                    <td class="font-monospace text-muted fw-semibold">${num}</td>
+                    <td>
+                        <button type="button" onclick="openPromoFolderInProduksi(${c.id})" class="btn btn-link p-0 text-start text-decoration-none d-flex align-items-center gap-2" title="Buka folder ${esc(c.name)} di Arsip Produksi Promo">
+                            <span class="rounded-2 d-inline-block flex-shrink-0" style="width:16px;height:16px;background:${esc(col)};"></span>
+                            <div>
+                                <div class="fw-bold text-navy">${esc(c.name)}</div>
+                                <div class="font-monospace text-muted" style="font-size:10px;"><i class="fas fa-folder text-warning me-1"></i>${esc(c.folder_path || '/Arsip Promo/' + c.name)}</div>
+                            </div>
+                        </button>
+                    </td>
+                    <td class="text-muted">${esc(c.description || '-')}</td>
+                    <td class="text-center"><span class="badge text-bg-light border">${c.archives_count ?? 0} arsip</span></td>
+                    <td class="text-end text-nowrap">
+                        ${canUpload ? `<button type="button" onclick="openPromoUploadForPackage(${c.id})" class="btn btn-sm btn-tvri-red fw-bold me-1"><i class="fas fa-cloud-arrow-up me-1"></i> Upload</button>` : ''}
+                        ${canDel ? `<button type="button" onclick="deletePromoCategory(${c.id})" class="btn btn-sm btn-outline-danger" title="Hapus Paket"><i class="fas fa-trash"></i></button>` : ''}
+                    </td>
+                </tr>
+            `;
+        }).join('') : `<tr><td colspan="5" class="text-center py-4 text-muted">Belum ada nama paket promo. Tambahkan di form sebelah kiri.</td></tr>`;
+    }
+
+    function openPromoUploadForPackage(catId) {
+        const cat = (PROMO_STATE.categories || []).find(c => String(c.id) === String(catId));
+        switchPromoModule('upload');
+        if (cat) {
+            const catSel = document.getElementById('pup-cat');
+            if (catSel) catSel.value = String(cat.id);
+            const secSel = document.getElementById('pup-section');
+            if (secSel) secSel.value = 'produksi';
+            const campEl = document.getElementById('pup-campaign');
+            if (campEl) campEl.value = cat.name;
+            const matchFolder = (PROMO_STATE.folders || []).find(f => (f.name || '').toLowerCase() === (cat.name || '').toLowerCase());
+            const folSel = document.getElementById('pup-folder');
+            if (folSel && matchFolder) folSel.value = String(matchFolder.id);
+
+            const banner = document.getElementById('promo-upload-pkg-banner');
+            const bannerName = document.getElementById('promo-upload-pkg-name');
+            if (banner && bannerName) {
+                bannerName.textContent = cat.name;
+                banner.classList.remove('d-none');
+                banner.classList.add('d-flex');
             }
         }
-        if (PROMO_COL_ACTIVE_FOLDER !== 'all') {
-            list = list.filter(a => (a.category_name || 'Umum Promo').trim() === PROMO_COL_ACTIVE_FOLDER);
-        }
-        list = [...list].sort((x, y) => String(x.title || '').localeCompare(String(y.title || ''), 'id', { numeric: true, sensitivity: 'base' }));
+    }
 
-        const emptyBtn = (PROMO_COL_ACTIVE_FOLDER !== 'all' && hasPromoPerm('upload_archive'))
-            ? `<div class="mt-2"><button type="button" onclick="openUploadFromPromoCollection()" class="btn btn-sm btn-tvri-red fw-bold"><i class="fas fa-cloud-arrow-up me-1"></i> Upload ke ${esc(formatPromoPaketFolder(PROMO_COL_ACTIVE_FOLDER))}</button></div>`
-            : '';
-        document.getElementById('prm-collection-grid').innerHTML = list.length ? list.map(a => buildPromoCard(a)).join('')
-            : `<div class="col-12 text-center py-5 text-muted small"><i class="fas fa-folder-open fs-2 mb-2 d-block text-warning"></i>Belum ada materi promosi pada ${PROMO_COL_ACTIVE_FOLDER !== 'all' ? esc(formatPromoPaketFolder(PROMO_COL_ACTIVE_FOLDER)) : 'koleksi ini'}.${emptyBtn}</div>`;
+    function clearPromoUploadPackageBanner() {
+        const banner = document.getElementById('promo-upload-pkg-banner');
+        if (banner) {
+            banner.classList.add('d-none');
+            banner.classList.remove('d-flex');
+        }
     }
 
     const PROMO_FALLBACK_THUMB = 'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?q=80&w=600&auto=format&fit=crop';
@@ -569,74 +669,6 @@
     }
     function selectPromoFolder(id) { PROMO_ACTIVE_PAKET_FOLDER = null; PROMO_ACTIVE_FOLDER = id; renderPromoFolders(); }
     function selectPromoPaketFolder(name) { PROMO_ACTIVE_FOLDER = null; PROMO_ACTIVE_PAKET_FOLDER = name; renderPromoFolders(); }
-    function selectPromoBuktiFolder(name) { PROMO_BUKTI_ACTIVE_FOLDER = (PROMO_BUKTI_ACTIVE_FOLDER === name) ? 'all' : (name || 'all'); renderPromoBuktiTayang(); }
-    function openUploadFromPromoBukti() {
-        switchPromoModule('upload');
-        if (PROMO_BUKTI_ACTIVE_FOLDER && PROMO_BUKTI_ACTIVE_FOLDER !== 'all') {
-            const cat = (PROMO_STATE.categories || []).find(c => String(c.name || '').toLowerCase() === PROMO_BUKTI_ACTIVE_FOLDER.toLowerCase());
-            if (cat && document.getElementById('pup-cat')) document.getElementById('pup-cat').value = cat.id;
-        }
-        document.getElementById('pup-title')?.focus();
-    }
-
-    function renderPromoBuktiTayang() {
-        const tbody = document.getElementById('promo-bukti-tbody');
-        if (!tbody) return;
-        const q = (document.getElementById('promo-bukti-search')?.value || '').trim().toLowerCase();
-        let list = PROMO_STATE.archives || [];
-        if (q) {
-            list = list.filter(a => ((a.archive_number || '') + ' ' + (a.title || '') + ' ' + (a.campaign_name || '') + ' ' + (a.category_name || '') + ' ' + (a.distribution_channel || '')).toLowerCase().includes(q));
-        }
-
-        const fbar = document.getElementById('promo-bukti-folder-bar');
-        if (fbar) {
-            const counts = {};
-            (PROMO_STATE.categories || []).forEach(c => { const n = String(c.name || '').trim(); if (n && !/^(paket\s+)?umum(\s+promo)?$/i.test(n)) counts[n] = 0; });
-            list.forEach(a => {
-                const p = (a.category_name || a.campaign_name || '').trim();
-                if (p && !/^(paket\s+)?umum(\s+promo)?$/i.test(p)) counts[p] = (counts[p] || 0) + 1;
-            });
-            if (Object.keys(counts).length > 0) {
-                if (PROMO_BUKTI_ACTIVE_FOLDER !== 'all' && !(PROMO_BUKTI_ACTIVE_FOLDER in counts)) PROMO_BUKTI_ACTIVE_FOLDER = 'all';
-                const chips = Object.entries(counts)
-                    .sort((a, b) => a[0].localeCompare(b[0], 'id', { numeric: true, sensitivity: 'base' }))
-                    .map(([name, count]) => {
-                        const active = PROMO_BUKTI_ACTIVE_FOLDER === name;
-                        return `<button type="button" data-paket="${esc(name)}" onclick="selectPromoBuktiFolder(this.dataset.paket)" class="btn btn-sm py-0 px-2 fw-semibold ${active ? 'btn-tvri-red' : 'btn-white bg-white border text-navy'}" style="font-size:11.5px;"><i class="fas fa-folder${active ? '-open' : ''} me-1 text-warning"></i>${esc(formatPromoPaketFolder(name))} <span class="badge ${active ? 'bg-light text-danger' : 'bg-navy-subtle text-navy'} ms-1">${count}</span></button>`;
-                    }).join('');
-                fbar.innerHTML = `
-                    <span class="text-muted fw-semibold" style="font-size:11px;"><i class="fas fa-folder-tree me-1 text-navy"></i>Folder Paket:</span>
-                    ${chips}
-                `;
-                fbar.classList.remove('d-none');
-            } else {
-                fbar.innerHTML = '';
-                fbar.classList.add('d-none');
-            }
-        }
-        if (PROMO_BUKTI_ACTIVE_FOLDER !== 'all') {
-            list = list.filter(a => (a.category_name || a.campaign_name || 'Umum Promo').trim() === PROMO_BUKTI_ACTIVE_FOLDER);
-        }
-        list = [...list].sort((x, y) => String(x.title || '').localeCompare(String(y.title || ''), 'id', { numeric: true, sensitivity: 'base' }));
-
-        const canEdit = hasPromoPerm('upload_archive');
-        tbody.innerHTML = list.length ? list.map(a => `
-            <tr>
-                <td class="font-monospace fw-bold text-danger">${esc(a.archive_number)}</td>
-                <td><div class="fw-bold text-navy">${esc(a.title)}</div><small class="text-muted">${esc(a.category_name)} • ${esc(a.section_label)}</small></td>
-                <td style="font-size:11px;"><div class="fw-semibold">${esc(a.campaign_name)}</div><small class="text-muted">${esc(a.distribution_channel)}</small></td>
-                <td class="font-monospace" style="font-size:11px;">${esc(a.broadcast_start_date || '-')} s/d ${esc(a.broadcast_end_date || '-')}</td>
-                <td style="font-size:11px;"><div>${esc(a.creative_team)}</div><small class="text-muted">${esc(a.producer_name)}</small></td>
-                <td class="font-monospace" style="font-size:11px;">${esc(a.media_duration || '-')} • ${esc(a.file_format)}</td>
-                <td><span class="badge ${a.status === 'tayang_aktif' ? 'text-bg-danger' : a.status === 'dipinjam' ? 'text-bg-warning' : 'text-bg-success'}">${esc(a.status_label)}</span></td>
-                <td class="text-end text-nowrap">
-                    ${a.google_drive_url ? `<a href="${esc(a.google_drive_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-warning text-dark me-1" title="Google Drive"><i class="fab fa-google-drive"></i></a>` : ''}
-                    ${canEdit ? `<button type="button" onclick="openPromoMetadataModal(${a.id})" class="btn btn-sm btn-outline-primary me-1" title="Edit"><i class="fas fa-pen"></i></button>` : ''}
-                    <button onclick="openPromoDetail(${a.id})" class="btn btn-sm btn-tvri-navy"><i class="fas fa-play me-1"></i> Bukti / Detail</button>
-                </td>
-            </tr>
-        `).join('') : `<tr><td colspan="8" class="text-center py-4 text-muted">Belum ada data bukti tayang promo sesuai filter.</td></tr>`;
-    }
 
     function renderPromoSearch() {
         const q = (document.getElementById('psearch-q')?.value || '').trim().toLowerCase();
@@ -687,6 +719,135 @@
         document.getElementById('pret-id').value = id;
         document.getElementById('pret-info').textContent = `${code} — ${title}`;
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPromoReturn')).show();
+    }
+
+    function renderPromoBuktiFolders(activePkgId) {
+        const container = document.getElementById('promo-bukti-folders');
+        if (!container) return;
+        const cats = PROMO_STATE.categories || [];
+        const allArchives = PROMO_STATE.archives || [];
+        const isAll = !activePkgId || activePkgId === 'all';
+        const activeCat = !isAll ? cats.find(c => String(c.id) === String(activePkgId)) : null;
+
+        const pathEl = document.getElementById('promo-bukti-folder-path');
+        if (pathEl) pathEl.textContent = activeCat ? `/Bukti Tayang/${activeCat.name}` : '/Bukti Tayang/Semua Paket';
+
+        const actEl = document.getElementById('promo-bukti-folder-action');
+        if (actEl) {
+            actEl.innerHTML = activeCat && hasPromoPerm('upload_archive')
+                ? `<button type="button" onclick="openPromoUploadForPackage(${activeCat.id})" class="btn btn-sm btn-success fw-bold"><i class="fas fa-plus me-1"></i> Upload ke ${esc(activeCat.name)}</button>`
+                : `<small class="text-muted">Folder otomatis sinkron dari menu Tambah Paket</small>`;
+        }
+
+        const allCard = `
+            <div class="col-6 col-md-4 col-xl-3">
+                <button type="button" onclick="selectPromoBuktiFolder('all')" class="btn btn-sm w-100 text-start p-2 border rounded-3 d-flex align-items-center gap-2 ${isAll ? 'bg-navy text-white border-navy shadow-sm' : 'bg-white text-navy'}">
+                    <span class="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width:32px;height:32px;background:rgba(25,135,84,0.14);"><i class="fas fa-folder-open text-success"></i></span>
+                    <div class="overflow-hidden">
+                        <div class="fw-bold text-truncate" style="font-size:12px;">Semua Paket</div>
+                        <div class="${isAll ? 'text-white-50' : 'text-muted'}" style="font-size:10.5px;">${allArchives.length} bukti tayang</div>
+                    </div>
+                </button>
+            </div>
+        `;
+
+        const catCards = cats.map(c => {
+            const count = allArchives.filter(a => String(a.promo_category_id || '') === String(c.id)).length;
+            const isActive = String(activePkgId) === String(c.id);
+            const col = c.color || '#0b3b75';
+            return `
+                <div class="col-6 col-md-4 col-xl-3">
+                    <button type="button" onclick="selectPromoBuktiFolder(${c.id})" class="btn btn-sm w-100 text-start p-2 border rounded-3 d-flex align-items-center gap-2 ${isActive ? 'bg-navy text-white border-navy shadow-sm' : 'bg-white text-navy'}">
+                        <span class="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width:32px;height:32px;background:${esc(col)}22;"><i class="fas ${isActive ? 'fa-folder-open' : 'fa-folder'}" style="color:${esc(col)};"></i></span>
+                        <div class="overflow-hidden">
+                            <div class="fw-bold text-truncate" style="font-size:12px;" title="${esc(c.name)}">${esc(c.name)}</div>
+                            <div class="${isActive ? 'text-white-50' : 'text-muted'}" style="font-size:10.5px;">${count} bukti tayang</div>
+                        </div>
+                    </button>
+                </div>
+            `;
+        }).join('');
+
+        container.innerHTML = allCard + catCards;
+    }
+
+    function selectPromoBuktiFolder(catId) {
+        const sel = document.getElementById('promo-bukti-package');
+        if (sel) sel.value = String(catId);
+        renderPromoBuktiTayang();
+    }
+
+    function renderPromoBuktiTayang() {
+        const q = (document.getElementById('promo-bukti-search')?.value || '').trim().toLowerCase();
+        const yr = document.getElementById('promo-bukti-year')?.value || 'all';
+        const pkgId = document.getElementById('promo-bukti-package')?.value || 'all';
+        let list = PROMO_STATE.archives || [];
+
+        renderPromoBuktiFolders(pkgId);
+
+        if (pkgId !== 'all') {
+            list = list.filter(a => String(a.promo_category_id || '') === String(pkgId));
+        }
+        if (yr !== 'all') {
+            list = list.filter(a => {
+                const yStart = String(a.broadcast_start_date || '').slice(0, 4);
+                const yEnd = String(a.broadcast_end_date || '').slice(0, 4);
+                const yProd = String(a.production_date || '').slice(0, 4);
+                return yStart === yr || yEnd === yr || yProd === yr;
+            });
+        }
+        if (q) {
+            list = list.filter(a => (
+                (a.archive_number || '') + ' ' +
+                (a.title || '') + ' ' +
+                (a.category_name || '') + ' ' +
+                (a.campaign_name || '') + ' ' +
+                (a.distribution_channel || '') + ' ' +
+                (a.producer_name || '') + ' ' +
+                (a.creative_team || '')
+            ).toLowerCase().includes(q));
+        }
+
+        const tbody = document.getElementById('promo-bukti-tbody');
+        if (!tbody) return;
+
+        tbody.innerHTML = list.length ? list.map(a => {
+            const stCls = a.status === 'tayang_aktif' ? 'text-bg-success'
+                : a.status === 'dipinjam' ? 'text-bg-warning'
+                : a.status === 'arsip_final' ? 'text-bg-primary'
+                : 'text-bg-secondary';
+            const gdriveUrl = a.google_drive_url || a.external_media_url || '';
+            const catBadge = a.category_name
+                ? `<span class="badge text-bg-light border ms-1" style="font-size:10px;"><span class="d-inline-block rounded-1 me-1" style="width:7px;height:7px;background:${esc(a.category_color || '#0b3b75')};"></span>${esc(a.category_name)}</span>`
+                : '';
+            return `
+                <tr>
+                    <td class="font-monospace fw-bold text-danger">${esc(a.archive_number)}</td>
+                    <td>
+                        <div class="fw-bold text-navy">${esc(a.title)}${catBadge}</div>
+                        <small class="text-muted">${esc(a.campaign_name || '-')}</small>
+                    </td>
+                    <td><span class="badge bg-navy-subtle text-navy">${esc(a.distribution_channel || '-')}</span></td>
+                    <td class="font-monospace" style="font-size:11px;">
+                        <div>${esc(a.broadcast_start_date || a.production_date || '-')}</div>
+                        ${a.broadcast_end_date ? `<div class="text-muted">s/d ${esc(a.broadcast_end_date)}</div>` : ''}
+                    </td>
+                    <td>
+                        <div class="fw-semibold">${esc(a.producer_name || '-')}</div>
+                        <small class="text-muted">${esc(a.creative_team || '-')}</small>
+                    </td>
+                    <td>
+                        <div>${esc(a.media_duration || '-')}</div>
+                        <small class="text-muted">${esc(a.file_format || '-')}</small>
+                    </td>
+                    <td><span class="badge ${stCls}">${esc(a.status_label || a.status)}</span></td>
+                    <td class="text-end text-nowrap">
+                        ${gdriveUrl ? `<a href="${esc(gdriveUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger me-1" title="Buka Tautan Bukti Tayang"><i class="fas fa-external-link-alt"></i></a>` : ''}
+                        <button onclick="openPromoDetail(${a.id})" class="btn btn-sm btn-tvri-navy" title="Lihat Detail &amp; Putar"><i class="fas fa-eye"></i></button>
+                    </td>
+                </tr>
+            `;
+        }).join('') : `<tr><td colspan="8" class="text-center py-4 text-muted">Belum ada data bukti tayang promo pada folder paket ini.</td></tr>`;
     }
 
     function renderPromoReport() {
@@ -996,12 +1157,17 @@
             });
             const json = await res.json();
             if (!res.ok || !json.success) throw new Error(json.message);
-            PROMO_STATE = json.data; e.target.reset(); renderAllPromo(); notifyPromo(json.message);
+            PROMO_STATE = json.data;
+            e.target.reset();
+            const colorEl = document.getElementById('pcat-color');
+            if (colorEl) colorEl.value = '#0b3b75';
+            renderAllPromo();
+            notifyPromo(json.message);
         } catch (err) { notifyPromo(err.message, true); }
     }
 
     async function deletePromoCategory(id) {
-        if (!confirm('Hapus kategori promo ini?')) return;
+        if (!confirm('Hapus paket promo ini?')) return;
         try {
             const res = await fetch(`${PROMO_ROUTES.categoriesBase}/${id}`, { method: 'DELETE', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getPromoCsrf() } });
             const json = await res.json();
@@ -1026,10 +1192,17 @@
     async function handleCreatePromoLoan(e) {
         e.preventDefault();
         try {
+            const typedArchive = document.getElementById('ploan-archive').value.trim();
+            const matched = (PROMO_STATE.archives || []).find(a =>
+                `[${a.archive_number}] ${a.title}`.toLowerCase() === typedArchive.toLowerCase() ||
+                (a.title || '').toLowerCase() === typedArchive.toLowerCase() ||
+                (a.archive_number || '').toLowerCase() === typedArchive.toLowerCase()
+            );
             const res = await fetch(PROMO_ROUTES.loansStore, {
                 method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': getPromoCsrf() },
                 body: JSON.stringify({
-                    promo_archive_id: Number(document.getElementById('ploan-archive').value),
+                    promo_archive_id: matched ? matched.id : null,
+                    archive_title: typedArchive,
                     borrower_name: document.getElementById('ploan-borrower').value.trim(),
                     borrower_unit: document.getElementById('ploan-unit').value.trim(),
                     borrowed_at: document.getElementById('ploan-date').value,
@@ -1038,8 +1211,15 @@
                 }),
             });
             const json = await res.json();
-            if (!res.ok || !json.success) throw new Error(json.message);
-            PROMO_STATE = json.data; e.target.reset(); renderAllPromo(); notifyPromo(json.message);
+            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal mencatat pengambilan video.');
+            PROMO_STATE = json.data;
+            e.target.reset();
+            const today = new Date().toISOString().slice(0, 10);
+            const dueDate = new Date(); dueDate.setDate(dueDate.getDate() + 5);
+            document.getElementById('ploan-date').value = today;
+            document.getElementById('ploan-due').value = dueDate.toISOString().slice(0, 10);
+            renderAllPromo();
+            notifyPromo(json.message);
         } catch (err) { notifyPromo(err.message, true); }
     }
 

@@ -18,6 +18,9 @@ class ProgramSchedule extends Model
 
     protected $fillable = [
         'broadcast_program_id',
+        'program_package_name_id',
+        'program_package_id',
+        'package_name',
         'air_date',
         'start_time',
         'end_time',
@@ -26,6 +29,10 @@ class ProgramSchedule extends Model
         'operator_name',
         'status',
         'link',
+        'file_path',
+        'file_name',
+        'file_size',
+        'mime_type',
         'notes',
     ];
 
@@ -33,6 +40,7 @@ class ProgramSchedule extends Model
     {
         return [
             'air_date' => 'date:Y-m-d',
+            'file_size' => 'integer',
         ];
     }
 
@@ -41,11 +49,25 @@ class ProgramSchedule extends Model
         return $this->belongsTo(BroadcastProgram::class, 'broadcast_program_id');
     }
 
+    public function packageName(): BelongsTo
+    {
+        return $this->belongsTo(ProgramPackageName::class, 'program_package_name_id');
+    }
+
+    public function package(): BelongsTo
+    {
+        return $this->belongsTo(ProgramPackage::class, 'program_package_id');
+    }
+
     public function toFrontendArray(): array
     {
         return [
             'id' => $this->id,
             'broadcast_program_id' => $this->broadcast_program_id,
+            'program_package_name_id' => $this->program_package_name_id,
+            'program_package_id' => $this->program_package_id,
+            'package_name' => $this->packageName?->name ?? $this->package_name,
+            'package_color' => $this->packageName?->color ?? '#0b3b75',
             'program_code' => $this->program?->code,
             'program_title' => $this->program?->title,
             'program_category' => $this->program?->category,
@@ -58,6 +80,10 @@ class ProgramSchedule extends Model
             'status' => $this->status,
             'status_label' => self::STATUSES[$this->status] ?? $this->status,
             'link' => $this->link,
+            'file_path' => $this->file_path,
+            'file_name' => $this->file_name,
+            'file_size' => $this->file_size,
+            'mime_type' => $this->mime_type,
             'notes' => $this->notes,
         ];
     }

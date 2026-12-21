@@ -329,7 +329,7 @@ class KmbArchiveController extends Controller
 
         $rawExternalUrl = trim((string) $request->input('external_media_url', ''));
         if ($rawExternalUrl !== '' && ! preg_match('#^https?://#i', $rawExternalUrl)) {
-            $rawExternalUrl = 'https://' . ltrim($rawExternalUrl, '/');
+            $rawExternalUrl = 'https://'.ltrim($rawExternalUrl, '/');
         }
         if ($request->has('external_media_url')) {
             $request->merge(['external_media_url' => $rawExternalUrl !== '' ? $rawExternalUrl : null]);
@@ -369,7 +369,7 @@ class KmbArchiveController extends Controller
                 Storage::disk('local')->delete($kmbArchive->media_path);
             }
             $file = $request->file('media_file');
-            $validated['media_path'] = $file->store('kmb-archives/' . date('Y/m'), 'local');
+            $validated['media_path'] = $file->store('kmb-archives/'.date('Y/m'), 'local');
             $validated['file_size'] = $file->getSize() ?: 0;
             $validated['original_filename'] = $file->getClientOriginalName();
             $validated['mime_type'] = $file->getMimeType();
@@ -384,7 +384,7 @@ class KmbArchiveController extends Controller
                 Storage::disk('public')->delete(ltrim(substr($kmbArchive->thumbnail_url, strlen('/storage/')), '/'));
             }
             $thumbStored = $request->file('thumbnail_file')->store('kmb-thumbnails', 'public');
-            $validated['thumbnail_url'] = '/storage/' . $thumbStored;
+            $validated['thumbnail_url'] = '/storage/'.$thumbStored;
         }
 
         if (empty($validated['kmb_folder_id']) && ! empty($validated['kmb_category_id'])) {
@@ -393,11 +393,11 @@ class KmbArchiveController extends Controller
 
         $kmbArchive->update($validated);
 
-        $this->logActivity($request, 'EDIT_KMB', 'KmbArchive', $kmbArchive->archive_number, 'Memperbarui arsip KMB "' . $kmbArchive->title . '"');
+        $this->logActivity($request, 'EDIT_KMB', 'KmbArchive', $kmbArchive->archive_number, 'Memperbarui arsip KMB "'.$kmbArchive->title.'"');
 
         return response()->json([
             'success' => true,
-            'message' => 'Arsip KMB ' . $kmbArchive->archive_number . ' berhasil diperbarui.',
+            'message' => 'Arsip KMB '.$kmbArchive->archive_number.' berhasil diperbarui.',
             'data' => $this->buildPayload($user),
         ]);
     }
@@ -809,8 +809,8 @@ class KmbArchiveController extends Controller
             return null;
         }
         $baseName = trim($category->name);
-        $folderName = preg_match('/^paket\s+/i', $baseName) ? $baseName : ('Paket ' . $baseName);
-        $folderPath = '/kmb/' . date('Y') . '/' . Str::slug($baseName);
+        $folderName = preg_match('/^paket\s+/i', $baseName) ? $baseName : ('Paket '.$baseName);
+        $folderPath = '/kmb/'.date('Y').'/'.Str::slug($baseName);
 
         $existing = KmbFolder::query()
             ->whereRaw('LOWER(name) = ?', [Str::lower($folderName)])
@@ -825,7 +825,7 @@ class KmbArchiveController extends Controller
         return KmbFolder::create([
             'name' => $folderName,
             'path' => $folderPath,
-            'description' => 'Folder otomatis untuk ' . $folderName,
+            'description' => 'Folder otomatis untuk '.$folderName,
         ])->id;
     }
 

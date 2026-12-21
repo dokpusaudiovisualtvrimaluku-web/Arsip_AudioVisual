@@ -68,7 +68,7 @@ class ProgramDocument extends Model
     {
         $filePath = $this->file_path;
         if ($filePath && str_starts_with($filePath, '/storage/')) {
-            $filePath = rtrim((string) request()->getBaseUrl(), '/') . $filePath;
+            $filePath = rtrim((string) request()->getBaseUrl(), '/').$filePath;
         }
 
         $compliance = ArchivalCompliance::metadataPayload($this, $this->created_at, 'PR.02');

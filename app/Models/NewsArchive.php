@@ -134,14 +134,14 @@ class NewsArchive extends Model
                 return $raw;
             }
 
-            $cleanPath = '/' . ltrim(str_replace('\\', '/', $raw), '/');
+            $cleanPath = '/'.ltrim(str_replace('\\', '/', $raw), '/');
             if (str_starts_with($cleanPath, '/storage/')) {
                 $relative = ltrim(substr($cleanPath, strlen('/storage/')), '/');
                 if (Storage::disk('public')->exists($relative)) {
-                    return $baseUrl . $cleanPath;
+                    return $baseUrl.$cleanPath;
                 }
             } else {
-                return $baseUrl . $cleanPath;
+                return $baseUrl.$cleanPath;
             }
         }
 
@@ -150,9 +150,9 @@ class NewsArchive extends Model
         }
 
         if ($raw !== '') {
-            $cleanPath = '/' . ltrim(str_replace('\\', '/', $raw), '/');
+            $cleanPath = '/'.ltrim(str_replace('\\', '/', $raw), '/');
 
-            return $baseUrl . $cleanPath;
+            return $baseUrl.$cleanPath;
         }
 
         return null;
@@ -162,7 +162,7 @@ class NewsArchive extends Model
     {
         $baseUrl = rtrim((string) request()->getBaseUrl(), '/');
         $mediaUrl = $this->media_path
-            ? $baseUrl . route('api.berita.media', ['newsArchive' => $this->id], false)
+            ? $baseUrl.route('api.berita.media', ['newsArchive' => $this->id], false)
             : $this->external_media_url;
         $thumbnailUrl = $this->resolvedThumbnailUrl($mediaUrl);
 

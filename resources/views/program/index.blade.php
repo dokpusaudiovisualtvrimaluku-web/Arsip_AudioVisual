@@ -256,15 +256,7 @@
                 <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#93c5fd]/85">Alur Produksi &amp; Siaran</div>
                 <button onclick="switchEccModule('perencanaan')" id="nav-ecc-perencanaan" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
                     <i class="fas fa-clipboard-list w-4 text-center"></i>
-                    <span>Perencanaan</span>
-                </button>
-                <button onclick="switchEccModule('produksi')" id="nav-ecc-produksi" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
-                    <i class="fas fa-clapperboard w-4 text-center"></i>
-                    <span>Pra Produksi &amp; Produksi</span>
-                </button>
-                <button onclick="switchEccModule('pasca-qc')" id="nav-ecc-pasca-qc" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
-                    <i class="fas fa-sliders w-4 text-center"></i>
-                    <span>Pasca Produksi &amp; QC</span>
+                    <span>Produksi Paket Program</span>
                 </button>
                 <button onclick="switchEccModule('penayangan')" id="nav-ecc-penayangan" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
                     <i class="fas fa-tower-broadcast w-4 text-center"></i>
@@ -279,14 +271,18 @@
                     <span>Kalender Program</span>
                 </button>
 
-                <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#93c5fd]/85">Kearsipan, Bukti Tayang &amp; Laporan</div>
+                <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#93c5fd]/85">Kearsipan, Bukti Tayang &amp; Paket</div>
+                <button onclick="switchEccModule('arsip-program')" id="nav-ecc-arsip-program" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
+                    <i class="fas fa-box-archive w-4 text-center"></i>
+                    <span>Arsip Paket Siaran</span>
+                </button>
+                <button onclick="openTambahPaketMenu()" id="nav-ecc-tambah-paket" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
+                    <i class="fas fa-folder-plus w-4 text-center"></i>
+                    <span>Tambah Paket</span>
+                </button>
                 <button onclick="switchEccModule('kearsipan')" id="nav-ecc-kearsipan" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
                     <i class="fas fa-folder-tree w-4 text-center"></i>
                     <span>Dashboard Kearsipan</span>
-                </button>
-                <button onclick="switchEccModule('tambah-paket')" id="nav-ecc-tambah-paket" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
-                    <i class="fas fa-box-archive w-4 text-center"></i>
-                    <span>Tambah Paket</span>
                 </button>
                 <button onclick="switchEccModule('unggah')" id="nav-ecc-unggah" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
                     <i class="fas fa-cloud-arrow-up w-4 text-center"></i>
@@ -299,10 +295,6 @@
                 <button onclick="switchEccModule('metadata')" id="nav-ecc-metadata" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
                     <i class="fas fa-microchip w-4 text-center"></i>
                     <span>MetaData</span>
-                </button>
-                <button onclick="switchEccModule('laporan')" id="nav-ecc-laporan" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
-                    <i class="fas fa-file-pdf w-4 text-center"></i>
-                    <span>Arsip &amp; Laporan</span>
                 </button>
             </nav>
 

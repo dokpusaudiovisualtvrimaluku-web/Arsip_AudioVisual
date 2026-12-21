@@ -74,7 +74,7 @@ class Archive extends Model
     {
         $img = (string) ($this->img ?? '');
         if ($img !== '' && str_starts_with($img, '/storage/')) {
-            $img = rtrim((string) request()->getBaseUrl(), '/') . $img;
+            $img = rtrim((string) request()->getBaseUrl(), '/').$img;
         }
 
         $compliance = ArchivalCompliance::metadataPayload($this, $this->broadcast_date ?? $this->created_at, 'AV.01');
