@@ -3,21 +3,21 @@
     let IS_AUTHENTICATED = @json($isAuthenticated);
 
     const ECC_ROUTES = {
-        login: @json(route('program.auth.login')),
-        logout: @json(route('program.auth.logout')),
-        bootstrap: @json(route('api.program.bootstrap')),
-        itemsStore: @json(route('api.program.items.store')),
-        itemsBase: @json(url('/api/program/items')),
-        schedulesStore: @json(route('api.program.schedules.store')),
-        schedulesBase: @json(url('/api/program/schedules')),
-        evaluationsStore: @json(route('api.program.evaluations.store')),
-        evaluationsBase: @json(url('/api/program/evaluations')),
-        documentsStore: @json(route('api.program.documents.store')),
-        documentsBase: @json(url('/api/program/documents')),
-        packageNamesStore: @json(route('api.program.package-names.store')),
-        packageNamesBase: @json(url('/api/program/package-names')),
-        packagesStore: @json(route('api.program.packages.store')),
-        packagesBase: @json(url('/api/program/packages')),
+        login: @json(route('program.auth.login', [], false)),
+        logout: @json(route('program.auth.logout', [], false)),
+        bootstrap: @json(route('api.program.bootstrap', [], false)),
+        itemsStore: @json(route('api.program.items.store', [], false)),
+        itemsBase: '/api/program/items',
+        schedulesStore: @json(route('api.program.schedules.store', [], false)),
+        schedulesBase: '/api/program/schedules',
+        evaluationsStore: @json(route('api.program.evaluations.store', [], false)),
+        evaluationsBase: '/api/program/evaluations',
+        documentsStore: @json(route('api.program.documents.store', [], false)),
+        documentsBase: '/api/program/documents',
+        packageNamesStore: @json(route('api.program.package-names.store', [], false)),
+        packageNamesBase: '/api/program/package-names',
+        packagesStore: @json(route('api.program.packages.store', [], false)),
+        packagesBase: '/api/program/packages',
     };
 
     const MODULE_META = {
@@ -289,7 +289,14 @@
         const evalSel = document.getElementById('eval-program-id');
         if (evalSel) evalSel.innerHTML = options;
         const docSel = document.getElementById('doc-program-id');
-        if (docSel) docSel.innerHTML = `<option value="">-- Root Arsip Program --</option>${options}`;
+        if (docSel) {
+            const pkgNames = ECC_STATE.package_names || [];
+            const pkgOpts = pkgNames.map(pn => `<option value="pkg:${pn.id}">📁 ${esc(formatEccFolderLabel(pn.name))}</option>`).join('');
+            let html = `<option value="">-- Root Arsip Program --</option>`;
+            if (pkgOpts) html += `<optgroup label="Folder Paket (Tambah Paket)">${pkgOpts}</optgroup>`;
+            if (options) html += `<optgroup label="Program Siaran">${options}</optgroup>`;
+            docSel.innerHTML = html;
+        }
         const pkgSel = document.getElementById('pkg-program-id');
         if (pkgSel) pkgSel.innerHTML = `<option value="">-- Paket Mandiri Bidang Program --</option>${options}`;
         const catDatalist = document.getElementById('doc-category-list');
@@ -600,13 +607,17 @@
         // Urutkan otomatis berdasarkan Judul Program (A-Z, numerik alami)
         list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'id', { numeric: true, sensitivity: 'base' }));
 
-        // Folder Paket Bar (otomatis memasukkan semua paket dari Tambah Paket, tanpa "Semua Folder" & "Paket Umum")
+        // Folder Paket Bar (otomatis memasukkan semua paket dari Tambah Paket & Program, tanpa "Semua Folder" & "Paket Umum")
         const bar = document.getElementById('prog-arsip-paket-bar');
         if (bar) {
             const counts = {};
+            (ECC_STATE.package_names || []).forEach(pn => {
+                const n = String(pn.name || '').trim();
+                if (n && !/^(paket\s+)?(program\s+)?umum$/i.test(n)) counts[n] = 0;
+            });
             (ECC_STATE.programs || []).forEach(p => {
                 const n = String(p.title || '').trim();
-                if (n && !/^(paket\s+)?(program\s+)?umum$/i.test(n)) counts[n] = 0;
+                if (n && !/^(paket\s+)?(program\s+)?umum$/i.test(n)) counts[n] = counts[n] || 0;
             });
             list.forEach(d => {
                 const pkt = getProgramDocPaketName(d);
@@ -1686,6 +1697,18 @@
         container.innerHTML = allBtn + folderCards;
     }
 
+    let ECC_ACTIVE_BUKTI_FOLDER = 'all';
+
+    function formatEccFolderLabel(name) {
+        const clean = String(name || 'Program Umum').trim();
+        return /^paket\s+/i.test(clean) ? clean : `Paket ${clean}`;
+    }
+
+    function selectEccBuktiFolder(folderName) {
+        ECC_ACTIVE_BUKTI_FOLDER = (ECC_ACTIVE_BUKTI_FOLDER === folderName) ? 'all' : (folderName || 'all');
+        renderEccBuktiTayang();
+    }
+
     function selectBuktiPackageFolder(pkgId) {
         const sel = document.getElementById('ecc-bukti-package');
         if (sel) sel.value = String(pkgId);
@@ -2424,15 +2447,28 @@
     async function handleUploadDocument(e) {
         e.preventDefault();
         const btn = document.getElementById('btn-submit-doc');
-        btn.disabled = true;
+        if (btn) btn.disabled = true;
 
         const formData = new FormData();
-        const prgId = document.getElementById('doc-program-id')?.value || '';
-        if (prgId) formData.append('broadcast_program_id', prgId);
-        formData.append('title', document.getElementById('doc-title').value.trim());
-        formData.append('doc_type', document.getElementById('doc-type').value);
+        const rawFolderVal = document.getElementById('doc-program-id')?.value || '';
+        let selectedPkgNameId = '';
+        if (rawFolderVal.startsWith('pkg:')) {
+            selectedPkgNameId = rawFolderVal.slice(4);
+            formData.append('program_package_name_id', selectedPkgNameId);
+        } else if (rawFolderVal) {
+            formData.append('broadcast_program_id', rawFolderVal);
+        }
 
-        const rawCategory = (document.getElementById('doc-category')?.value || '').trim();
+        const titleVal = (document.getElementById('doc-title')?.value || '').trim();
+        const docTypeVal = document.getElementById('doc-type')?.value || 'video';
+        formData.append('title', titleVal);
+        formData.append('doc_type', docTypeVal);
+
+        let rawCategory = (document.getElementById('doc-category')?.value || '').trim();
+        if (!rawCategory && selectedPkgNameId) {
+            const pn = (ECC_STATE.package_names || []).find(item => String(item.id) === String(selectedPkgNameId));
+            if (pn) rawCategory = pn.name;
+        }
         const sectionVal = (document.getElementById('doc-section')?.value || 'Arsip Program').trim();
         formData.append('category', rawCategory || sectionVal || 'Arsip Program');
 
@@ -2452,22 +2488,37 @@
         const responsibleVal = (document.getElementById('doc-responsible')?.value || '').trim() || producerVal;
         if (responsibleVal) formData.append('responsible_person', responsibleVal);
 
-        const extUrl = document.getElementById('doc-external-url').value.trim();
+        const covDate = document.getElementById('doc-date')?.value || '';
+        const prodDate = document.getElementById('doc-production-date')?.value || '';
+        const airDate = document.getElementById('doc-broadcast-date')?.value || '';
+        const statusVal = document.getElementById('doc-status')?.value || 'Tersedia';
+        const editorVal = (document.getElementById('doc-editor')?.value || '').trim();
+        const durVal = (document.getElementById('doc-duration')?.value || '').trim();
+        const fmtVal = (document.getElementById('doc-format')?.value || '').trim();
+        if (covDate) formData.append('coverage_date', covDate);
+        if (prodDate) formData.append('production_date', prodDate);
+        if (airDate) formData.append('broadcast_date', airDate);
+        if (statusVal) formData.append('status_label', statusVal);
+        if (editorVal) formData.append('editor_name', editorVal);
+        if (durVal) formData.append('duration', durVal);
+        if (fmtVal) formData.append('format_file', fmtVal);
+
+        const extUrl = (document.getElementById('doc-external-url')?.value || '').trim();
         if (extUrl) formData.append('external_url', extUrl);
 
         const metaPairs = [
             ['Seksi', sectionVal],
-            ['Status', document.getElementById('doc-status')?.value || ''],
-            ['Tgl Rekam', document.getElementById('doc-date')?.value || ''],
-            ['Tgl Produksi', document.getElementById('doc-production-date')?.value || ''],
-            ['Tgl Tayang', document.getElementById('doc-broadcast-date')?.value || ''],
+            ['Status', statusVal],
+            ['Tgl Rekam', covDate],
+            ['Tgl Produksi', prodDate],
+            ['Tgl Tayang', airDate],
             ['Produser', producerVal],
             ['Kamerawan', (document.getElementById('doc-cameraman')?.value || '').trim()],
-            ['Editor', (document.getElementById('doc-editor')?.value || '').trim()],
+            ['Editor', editorVal],
             ['Narasumber', (document.getElementById('doc-source')?.value || '').trim()],
             ['Lokasi', (document.getElementById('doc-location')?.value || '').trim()],
-            ['Durasi', (document.getElementById('doc-duration')?.value || '').trim()],
-            ['Format', (document.getElementById('doc-format')?.value || '').trim()],
+            ['Durasi', durVal],
+            ['Format', fmtVal],
             ['Resolusi', (document.getElementById('doc-resolution')?.value || '').trim()],
             ['Kata Kunci', (document.getElementById('doc-keywords')?.value || '').trim()],
         ].filter(([, v]) => v !== '');
@@ -2478,8 +2529,14 @@
         if (combinedNotes) formData.append('notes', combinedNotes);
 
         const fileInput = document.getElementById('doc-file');
-        if (fileInput.files && fileInput.files[0]) {
+        const hasFile = !!(fileInput && fileInput.files && fileInput.files[0]);
+        if (hasFile) {
             formData.append('file', fileInput.files[0]);
+        }
+        if (!hasFile && !extUrl) {
+            showEccToast('Harap pilih file media atau masukkan Tautan Media Eksternal terlebih dahulu.', 'error');
+            if (btn) btn.disabled = false;
+            return;
         }
 
         try {
@@ -2488,10 +2545,33 @@
                 headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': getCsrf() },
                 body: formData,
             });
-            const json = await res.json();
-            if (!res.ok || !json.success) throw new Error(json.message || 'Gagal mengunggah berkas.');
-            ECC_STATE.documents.unshift(json.document);
-            ECC_STATE.analytics = json.analytics;
+            const rawText = await res.text();
+            let json = {};
+            try { json = JSON.parse(rawText); } catch {
+                if (res.status === 413) throw new Error('Ukuran file terlalu besar untuk batas server hosting (HTTP 413).');
+                if (res.status === 419) throw new Error('Sesi berakhir (CSRF 419). Silakan refresh halaman lalu coba lagi.');
+                throw new Error(`Server mengembalikan respons tidak valid (HTTP ${res.status}).`);
+            }
+            if (!res.ok || !json.success) {
+                const firstErr = json.errors ? Object.values(json.errors).flat()[0] : null;
+                throw new Error(firstErr || json.message || 'Gagal mengunggah berkas.');
+            }
+            if (!ECC_STATE.documents) ECC_STATE.documents = [];
+            if (json.document) ECC_STATE.documents.unshift(json.document);
+            if (json.created_program && !ECC_STATE.programs.some(p => p.id === json.created_program.id)) {
+                ECC_STATE.programs.unshift(json.created_program);
+            }
+            if (json.synced_package) {
+                if (!ECC_STATE.packages) ECC_STATE.packages = [];
+                ECC_STATE.packages.unshift(json.synced_package);
+            }
+            if (json.synced_schedule) {
+                if (!ECC_STATE.schedules) ECC_STATE.schedules = [];
+                ECC_STATE.schedules.unshift(json.synced_schedule);
+            }
+            if (json.package_names) ECC_STATE.package_names = json.package_names;
+            if (json.analytics) ECC_STATE.analytics = json.analytics;
+
             document.getElementById('upload-document-form').reset();
             const today = new Date().toISOString().slice(0, 10);
             const dDate = document.getElementById('doc-date'); if (dDate) dDate.value = today;
@@ -2502,7 +2582,7 @@
         } catch (err) {
             showEccToast(err.message, 'error');
         } finally {
-            btn.disabled = false;
+            if (btn) btn.disabled = false;
         }
     }
 

@@ -650,6 +650,7 @@ class ProgramEccController extends Controller
 
         $validated = $request->validate([
             'broadcast_program_id' => ['nullable', 'exists:broadcast_programs,id'],
+            'program_package_name_id' => ['nullable', 'exists:program_package_names,id'],
             'title' => ['required', 'string', 'max:255'],
             'doc_type' => ['required', Rule::in(ProgramDocument::DOC_TYPES)],
             'category' => ['nullable', 'string', 'max:120'],
@@ -661,6 +662,13 @@ class ProgramEccController extends Controller
             'final_disposition' => ['nullable', Rule::in(array_keys(ArchivalCompliance::FINAL_DISPOSITIONS))],
             'copyright_license' => ['nullable', 'string', 'max:180'],
             'responsible_person' => ['nullable', 'string', 'max:120'],
+            'coverage_date' => ['nullable', 'date'],
+            'production_date' => ['nullable', 'date'],
+            'broadcast_date' => ['nullable', 'date'],
+            'status_label' => ['nullable', 'string', 'max:60'],
+            'editor_name' => ['nullable', 'string', 'max:120'],
+            'duration' => ['nullable', 'string', 'max:40'],
+            'format_file' => ['nullable', 'string', 'max:60'],
             'external_url' => ['nullable', 'url', 'max:2048'],
             'file' => ['nullable', 'file', 'max:102400'],
             'notes' => ['nullable', 'string', 'max:5000'],
@@ -678,6 +686,15 @@ class ProgramEccController extends Controller
             ], 422);
         }
 
+        $user = Auth::user();
+        $categoryValue = ! empty($validated['category']) ? trim($validated['category']) : 'Arsip Program';
+        $uploaderName = ! empty($validated['responsible_person']) ? trim($validated['responsible_person']) : $user->name;
+
+        $packageNameModel = ! empty($validated['program_package_name_id'])
+            ? ProgramPackageName::find($validated['program_package_name_id'])
+            : ProgramPackageName::query()->whereRaw('LOWER(name) = ?', [mb_strtolower($categoryValue)])->first();
+        $resolvedPackageName = $packageNameModel?->name ?? ($categoryValue !== 'Arsip Program' ? $categoryValue : null);
+
         $filePath = null;
         $fileName = null;
         $fileSize = 0;
@@ -686,7 +703,8 @@ class ProgramEccController extends Controller
 
         if ($request->hasFile('file')) {
             $uploaded = $request->file('file');
-            $storedPath = $uploaded->store('program-documents', 'public');
+            $targetDir = $packageNameModel ? 'program-packages/'.$packageNameModel->slug : 'program-documents';
+            $storedPath = $uploaded->store($targetDir, 'public');
             $filePath = '/storage/'.$storedPath;
             $fileName = $uploaded->getClientOriginalName();
             $fileSize = $uploaded->getSize() ?: 0;
@@ -698,23 +716,41 @@ class ProgramEccController extends Controller
 
         $activeYears = (int) ($validated['active_retention_years'] ?? 2);
         $inactiveYears = (int) ($validated['inactive_retention_years'] ?? 3);
-        $retentionUntil = $validated['retention_until'] ?? ArchivalCompliance::computeRetentionUntil(now()->format('Y-m-d'), $activeYears, $inactiveYears);
+        $airDate = $validated['broadcast_date'] ?? $validated['coverage_date'] ?? $validated['production_date'] ?? now()->format('Y-m-d');
+        $prodDate = $validated['production_date'] ?? $validated['coverage_date'] ?? now()->format('Y-m-d');
+        $retentionUntil = $validated['retention_until'] ?? ArchivalCompliance::computeRetentionUntil($airDate, $activeYears, $inactiveYears);
+        $classificationCode = ! empty($validated['classification_code']) ? trim($validated['classification_code']) : 'PR.02.01';
+        $finalDisposition = $validated['final_disposition'] ?? 'permanen';
+        $copyrightLicense = ! empty($validated['copyright_license']) ? $validated['copyright_license'] : 'Hak Cipta LPP TVRI Stasiun Maluku';
 
-        $user = Auth::user();
-        $categoryValue = ! empty($validated['category']) ? trim($validated['category']) : 'Arsip Program';
-        $uploaderName = ! empty($validated['responsible_person']) ? trim($validated['responsible_person']) : $user->name;
+        $createdProgram = null;
+        $program = null;
+        if (! empty($validated['broadcast_program_id'])) {
+            $program = BroadcastProgram::find($validated['broadcast_program_id']);
+        }
+        if (! $program) {
+            [$program, $wasCreated] = $this->resolveScheduleProgram([
+                'program_title' => $resolvedPackageName ?: $validated['title'],
+                'air_date' => $airDate,
+                'status' => in_array($validated['status_label'] ?? '', ['Sudah Tayang', 'Arsip Final'], true) ? 'selesai' : 'terjadwal',
+            ]);
+            if ($wasCreated) {
+                $createdProgram = $program->fresh()->loadCount(['schedules', 'documents', 'evaluations'])->toFrontendArray();
+            }
+        }
+
         $document = ProgramDocument::create([
-            'broadcast_program_id' => $validated['broadcast_program_id'] ?? null,
+            'broadcast_program_id' => $program?->id,
             'title' => $validated['title'],
             'doc_type' => $validated['doc_type'],
-            'category' => $categoryValue,
-            'classification_code' => ! empty($validated['classification_code']) ? trim($validated['classification_code']) : 'PR.02.01',
+            'category' => $resolvedPackageName ?: $categoryValue,
+            'classification_code' => $classificationCode,
             'security_classification' => $securityClass,
             'active_retention_years' => $activeYears,
             'inactive_retention_years' => $inactiveYears,
             'retention_until' => $retentionUntil,
-            'final_disposition' => $validated['final_disposition'] ?? 'permanen',
-            'copyright_license' => ! empty($validated['copyright_license']) ? $validated['copyright_license'] : 'Hak Cipta LPP TVRI Stasiun Maluku',
+            'final_disposition' => $finalDisposition,
+            'copyright_license' => $copyrightLicense,
             'file_path' => $filePath,
             'external_url' => $validated['external_url'] ?? null,
             'file_name' => $fileName,
@@ -727,13 +763,85 @@ class ProgramEccController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
-        ArchiveAuditLog::record($request, 'program', 'UPLOAD_DOKUMEN', 'ProgramDocument', $document->id, $document->title, 'Mengunggah dokumen program "'.$document->title.'"', $securityClass);
+        // Sinkronkan otomatis ke Arsip Paket Siaran (ProgramPackage) dan Bukti Tayang (ProgramSchedule)
+        $statusLabel = (string) ($validated['status_label'] ?? 'Tersedia');
+        $pkgStatus = match ($statusLabel) {
+            'Sudah Tayang', 'Arsip Final' => 'sudah_tayang',
+            'Siap Tayang' => 'siap_tayang',
+            'Terbatas' => 'revisi',
+            default => 'tersedia',
+        };
+        $schStatus = match ($statusLabel) {
+            'Sudah Tayang', 'Arsip Final' => 'selesai',
+            'Terbatas' => 'ditunda',
+            default => 'terjadwal',
+        };
+
+        $syncedPackage = ProgramPackage::create([
+            'package_code' => $this->generatePackageCode(),
+            'broadcast_program_id' => $program?->id,
+            'program_package_name_id' => $packageNameModel?->id,
+            'package_name' => $resolvedPackageName,
+            'title' => $validated['title'],
+            'category' => in_array($categoryValue, BroadcastProgram::CATEGORIES, true) ? $categoryValue : ($program?->category ?: 'Full Tayangan'),
+            'package_type' => 'Paket Siaran',
+            'production_date' => $prodDate,
+            'broadcast_date' => $airDate,
+            'producer_name' => $uploaderName,
+            'editor_name' => $validated['editor_name'] ?? $program?->editor_name,
+            'duration' => $validated['duration'] ?? null,
+            'format_file' => ! empty($validated['format_file']) ? trim($validated['format_file']) : $this->inferPackageFormat($mimeType, $fileName),
+            'status' => $pkgStatus,
+            'file_path' => $filePath,
+            'external_url' => $validated['external_url'] ?? null,
+            'file_name' => $fileName,
+            'file_size' => $fileSize,
+            'mime_type' => $mimeType,
+            'classification_code' => $classificationCode,
+            'security_classification' => $securityClass,
+            'active_retention_years' => $activeYears,
+            'inactive_retention_years' => $inactiveYears,
+            'retention_until' => $retentionUntil,
+            'final_disposition' => $finalDisposition,
+            'copyright_license' => $copyrightLicense,
+            'file_checksum' => $fileChecksum,
+            'checksum_verified_at' => $fileChecksum ? now() : null,
+            'created_by' => $user->id,
+            'creator_name' => $user->name,
+            'notes' => $validated['notes'] ?? null,
+        ]);
+
+        $syncedSchedule = ProgramSchedule::create([
+            'broadcast_program_id' => $program->id,
+            'program_package_name_id' => $packageNameModel?->id,
+            'program_package_id' => $syncedPackage->id,
+            'package_name' => $resolvedPackageName,
+            'air_date' => $airDate,
+            'start_time' => '19:00',
+            'end_time' => '20:00',
+            'channel' => 'TVRI Maluku HD',
+            'slot_type' => 'Prime Time',
+            'operator_name' => $uploaderName,
+            'status' => $schStatus,
+            'link' => $validated['external_url'] ?? $filePath,
+            'file_path' => $filePath,
+            'file_name' => $fileName,
+            'file_size' => $fileSize,
+            'mime_type' => $mimeType,
+            'notes' => $validated['notes'] ?? null,
+        ]);
+
+        ArchiveAuditLog::record($request, 'program', 'UPLOAD_DOKUMEN', 'ProgramDocument', $document->id, $document->title, 'Mengunggah arsip program "'.$document->title.'" (tersinkron ke Arsip Program & Bukti Tayang)', $securityClass);
 
         return response()->json([
             'success' => true,
-            'message' => 'Dokumen / media "'.$document->title.'" berhasil diunggah.',
+            'message' => 'Arsip program "'.$document->title.'" berhasil disimpan dan tersinkron ke Arsip Program & Bukti Tayang.',
             'document' => $document->load('program')->toFrontendArray(),
-            'analytics' => $this->buildAnalytics(),
+            'created_program' => $createdProgram,
+            'synced_package' => $syncedPackage->load(['program', 'packageName'])->toFrontendArray(),
+            'synced_schedule' => $syncedSchedule->load(['program', 'packageName'])->toFrontendArray(),
+            'package_names' => $this->loadPackageNames(),
+            'analytics' => $this->buildAnalytics(ArchivalCompliance::allowedClassifications($user, 'program')),
         ], 201);
     }
 
