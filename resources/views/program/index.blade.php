@@ -249,8 +249,8 @@
                     <span>Dashboard</span>
                 </button>
                 <button onclick="switchEccModule('monitoring')" id="nav-ecc-monitoring" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
-                    <i class="fas fa-satellite-dish w-4 text-center"></i>
-                    <span>Monitoring ECC</span>
+                    <i class="fas fa-film w-4 text-center"></i>
+                    <span>Arsip Program</span>
                 </button>
 
                 <div class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#93c5fd]/85">Alur Produksi &amp; Siaran</div>
@@ -284,9 +284,13 @@
                     <i class="fas fa-folder-tree w-4 text-center"></i>
                     <span>Dashboard Kearsipan</span>
                 </button>
+                <button onclick="switchEccModule('tambah-paket')" id="nav-ecc-tambah-paket" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
+                    <i class="fas fa-box-archive w-4 text-center"></i>
+                    <span>Tambah Paket</span>
+                </button>
                 <button onclick="switchEccModule('unggah')" id="nav-ecc-unggah" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
                     <i class="fas fa-cloud-arrow-up w-4 text-center"></i>
-                    <span>Unggah Dokumen</span>
+                    <span>Upload Arsip Baru</span>
                 </button>
                 <button onclick="switchEccModule('bukti-tayang')" id="nav-ecc-bukti-tayang" class="ecc-nav-btn w-full flex items-center gap-2.5 px-3 py-2 transition-all font-medium text-left">
                     <i class="fas fa-circle-check w-4 text-center"></i>
@@ -321,9 +325,9 @@
                     <div class="min-w-0">
                         <div class="flex items-center gap-2">
                             <h2 id="ecc-header-title" class="text-sm sm:text-[15px] font-bold text-[#0b1f3a] truncate">Dashboard Arsip Bidang Program</h2>
-                            <span class="hidden sm:inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#e50914] text-white">PROGRAM TVRI MALUKU</span>
+                            <span class="hidden sm:inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#e50914] text-white">TVRI MALUKU</span>
                         </div>
-                        <p id="ecc-header-subtitle" class="text-[11px] text-slate-500 truncate">Ringkasan seluruh kegiatan Bidang Program &amp; Siaran TVRI Maluku</p>
+                        <p id="ecc-header-subtitle" class="text-[11px] text-slate-500 truncate">Program Digital Archive Management System</p>
                     </div>
                 </div>
 

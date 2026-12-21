@@ -268,28 +268,61 @@ class ProgramEccController extends Controller
             'broadcast_program_id' => ['nullable', 'exists:broadcast_programs,id'],
             'program_title' => ['required_without:broadcast_program_id', 'nullable', 'string', 'max:255'],
             'air_date' => ['required', 'date'],
-            'start_time' => ['required', 'string', 'max:10'],
-            'end_time' => ['required', 'string', 'max:10'],
-            'channel' => ['required', 'string', 'max:80'],
-            'slot_type' => ['required', Rule::in(ProgramSchedule::SLOT_TYPES)],
+            'start_time' => ['nullable', 'string', 'max:10'],
+            'end_time' => ['nullable', 'string', 'max:10'],
+            'channel' => ['nullable', 'string', 'max:80'],
+            'slot_type' => ['nullable', Rule::in(ProgramSchedule::SLOT_TYPES)],
             'operator_name' => ['required', 'string', 'max:120'],
             'status' => ['required', Rule::in(array_keys(ProgramSchedule::STATUSES))],
-            'link' => ['nullable', 'url', 'max:2048'],
-            'notes' => ['nullable', 'string', 'max:1000'],
+            'link' => ['nullable', 'string', 'max:2048'],
+            'notes' => ['nullable', 'string', 'max:5000'],
+            'media_file' => ['nullable', 'file', 'max:102400'],
+            'thumbnail_file' => ['nullable', 'image', 'max:8192'],
+            'doc_type' => ['nullable', Rule::in(ProgramDocument::DOC_TYPES)],
+            'category' => ['nullable', 'string', 'max:120'],
         ]);
 
         [$program, $wasCreated] = $this->resolveScheduleProgram($validated);
 
+        $link = ! empty($validated['link']) ? trim($validated['link']) : null;
+        $createdDoc = null;
+        if ($request->hasFile('media_file')) {
+            $uploaded = $request->file('media_file');
+            $storedPath = $uploaded->store('program-documents', 'public');
+            $filePath = '/storage/'.$storedPath;
+            $createdDoc = ProgramDocument::create([
+                'broadcast_program_id' => $program->id,
+                'title' => $program->title,
+                'doc_type' => $validated['doc_type'] ?? 'video',
+                'category' => ! empty($validated['category']) ? trim($validated['category']) : ($program->category ?: 'Arsip Program'),
+                'classification_code' => $program->classification_code ?: 'PR.02.01',
+                'security_classification' => $program->security_classification ?: 'biasa',
+                'file_path' => $filePath,
+                'external_url' => $link,
+                'file_name' => $uploaded->getClientOriginalName(),
+                'file_size' => $uploaded->getSize() ?: 0,
+                'mime_type' => $uploaded->getMimeType(),
+                'file_checksum' => ArchivalCompliance::computeChecksum('public', $storedPath),
+                'checksum_verified_at' => now(),
+                'uploaded_by' => Auth::id(),
+                'uploader_name' => $validated['operator_name'] ?: (Auth::user()?->name ?? 'Admin TVRI Maluku'),
+                'notes' => $validated['notes'] ?? null,
+            ]);
+            if (! $link) {
+                $link = $filePath;
+            }
+        }
+
         $schedule = ProgramSchedule::create([
             'broadcast_program_id' => $program->id,
             'air_date' => $validated['air_date'],
-            'start_time' => $validated['start_time'],
-            'end_time' => $validated['end_time'],
-            'channel' => $validated['channel'],
-            'slot_type' => $validated['slot_type'],
+            'start_time' => ! empty($validated['start_time']) ? $validated['start_time'] : '19:00',
+            'end_time' => ! empty($validated['end_time']) ? $validated['end_time'] : '20:00',
+            'channel' => ! empty($validated['channel']) ? $validated['channel'] : 'TVRI Maluku HD',
+            'slot_type' => ! empty($validated['slot_type']) ? $validated['slot_type'] : 'Prime Time',
             'operator_name' => $validated['operator_name'],
             'status' => $validated['status'],
-            'link' => $validated['link'] ?? null,
+            'link' => $link,
             'notes' => $validated['notes'] ?? null,
         ]);
         $schedule->load('program');
@@ -300,9 +333,10 @@ class ProgramEccController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Jadwal penayangan berhasil ditambahkan.',
+            'message' => 'Arsip & jadwal penayangan program berhasil ditambahkan.',
             'schedule' => $schedule->toFrontendArray(),
             'created_program' => $wasCreated ? $program->fresh()->loadCount(['schedules', 'documents', 'evaluations'])->toFrontendArray() : null,
+            'created_document' => $createdDoc ? $createdDoc->load('program')->toFrontendArray() : null,
             'analytics' => $this->buildAnalytics(),
         ], 201);
     }
@@ -317,17 +351,22 @@ class ProgramEccController extends Controller
             'broadcast_program_id' => ['nullable', 'exists:broadcast_programs,id'],
             'program_title' => ['nullable', 'string', 'max:255'],
             'air_date' => ['sometimes', 'date'],
-            'start_time' => ['sometimes', 'string', 'max:10'],
-            'end_time' => ['sometimes', 'string', 'max:10'],
-            'channel' => ['sometimes', 'string', 'max:80'],
-            'slot_type' => ['sometimes', Rule::in(ProgramSchedule::SLOT_TYPES)],
+            'start_time' => ['nullable', 'string', 'max:10'],
+            'end_time' => ['nullable', 'string', 'max:10'],
+            'channel' => ['nullable', 'string', 'max:80'],
+            'slot_type' => ['nullable', Rule::in(ProgramSchedule::SLOT_TYPES)],
             'operator_name' => ['sometimes', 'string', 'max:120'],
             'status' => ['sometimes', Rule::in(array_keys(ProgramSchedule::STATUSES))],
-            'link' => ['nullable', 'url', 'max:2048'],
-            'notes' => ['nullable', 'string', 'max:1000'],
+            'link' => ['nullable', 'string', 'max:2048'],
+            'notes' => ['nullable', 'string', 'max:5000'],
+            'media_file' => ['nullable', 'file', 'max:102400'],
+            'thumbnail_file' => ['nullable', 'image', 'max:8192'],
+            'doc_type' => ['nullable', Rule::in(ProgramDocument::DOC_TYPES)],
+            'category' => ['nullable', 'string', 'max:120'],
         ]);
 
         $createdProgram = null;
+        $program = $schedule->program;
         if (! empty($validated['broadcast_program_id']) || ! empty($validated['program_title'])) {
             [$program, $wasCreated] = $this->resolveScheduleProgram($validated);
             $validated['broadcast_program_id'] = $program->id;
@@ -335,7 +374,48 @@ class ProgramEccController extends Controller
                 $createdProgram = $program->fresh()->loadCount(['schedules', 'documents', 'evaluations'])->toFrontendArray();
             }
         }
-        unset($validated['program_title']);
+
+        $createdDoc = null;
+        if ($request->hasFile('media_file') && $program) {
+            $uploaded = $request->file('media_file');
+            $storedPath = $uploaded->store('program-documents', 'public');
+            $filePath = '/storage/'.$storedPath;
+            $createdDoc = ProgramDocument::create([
+                'broadcast_program_id' => $program->id,
+                'title' => $program->title,
+                'doc_type' => $validated['doc_type'] ?? 'video',
+                'category' => ! empty($validated['category']) ? trim($validated['category']) : ($program->category ?: 'Arsip Program'),
+                'classification_code' => $program->classification_code ?: 'PR.02.01',
+                'security_classification' => $program->security_classification ?: 'biasa',
+                'file_path' => $filePath,
+                'external_url' => ! empty($validated['link']) ? trim($validated['link']) : $schedule->link,
+                'file_name' => $uploaded->getClientOriginalName(),
+                'file_size' => $uploaded->getSize() ?: 0,
+                'mime_type' => $uploaded->getMimeType(),
+                'file_checksum' => ArchivalCompliance::computeChecksum('public', $storedPath),
+                'checksum_verified_at' => now(),
+                'uploaded_by' => Auth::id(),
+                'uploader_name' => $validated['operator_name'] ?? $schedule->operator_name,
+                'notes' => $validated['notes'] ?? $schedule->notes,
+            ]);
+            if (empty($validated['link'])) {
+                $validated['link'] = $filePath;
+            }
+        }
+
+        unset($validated['program_title'], $validated['media_file'], $validated['thumbnail_file'], $validated['doc_type'], $validated['category']);
+        if (empty($validated['start_time'])) {
+            unset($validated['start_time']);
+        }
+        if (empty($validated['end_time'])) {
+            unset($validated['end_time']);
+        }
+        if (empty($validated['channel'])) {
+            unset($validated['channel']);
+        }
+        if (empty($validated['slot_type'])) {
+            unset($validated['slot_type']);
+        }
 
         $schedule->update($validated);
         $schedule->load('program');
@@ -346,9 +426,10 @@ class ProgramEccController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Jadwal penayangan berhasil diperbarui.',
+            'message' => 'Arsip & jadwal penayangan program berhasil diperbarui.',
             'schedule' => $schedule->fresh()->load('program')->toFrontendArray(),
             'created_program' => $createdProgram,
+            'created_document' => $createdDoc ? $createdDoc->load('program')->toFrontendArray() : null,
             'analytics' => $this->buildAnalytics(),
         ]);
     }
@@ -433,7 +514,7 @@ class ProgramEccController extends Controller
             'broadcast_program_id' => ['nullable', 'exists:broadcast_programs,id'],
             'title' => ['required', 'string', 'max:255'],
             'doc_type' => ['required', Rule::in(ProgramDocument::DOC_TYPES)],
-            'category' => ['required', Rule::in(ProgramDocument::CATEGORIES)],
+            'category' => ['nullable', 'string', 'max:120'],
             'classification_code' => ['nullable', 'string', 'max:40'],
             'security_classification' => ['nullable', Rule::in(array_keys(ArchivalCompliance::SECURITY_CLASSIFICATIONS))],
             'active_retention_years' => ['nullable', 'integer', 'min:0', 'max:100'],
@@ -441,9 +522,10 @@ class ProgramEccController extends Controller
             'retention_until' => ['nullable', 'date'],
             'final_disposition' => ['nullable', Rule::in(array_keys(ArchivalCompliance::FINAL_DISPOSITIONS))],
             'copyright_license' => ['nullable', 'string', 'max:180'],
+            'responsible_person' => ['nullable', 'string', 'max:120'],
             'external_url' => ['nullable', 'url', 'max:2048'],
-            'file' => ['nullable', 'file', 'max:51200'],
-            'notes' => ['nullable', 'string', 'max:2000'],
+            'file' => ['nullable', 'file', 'max:102400'],
+            'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
         $securityClass = $validated['security_classification'] ?? 'biasa';
@@ -481,17 +563,19 @@ class ProgramEccController extends Controller
         $retentionUntil = $validated['retention_until'] ?? ArchivalCompliance::computeRetentionUntil(now()->format('Y-m-d'), $activeYears, $inactiveYears);
 
         $user = Auth::user();
+        $categoryValue = ! empty($validated['category']) ? trim($validated['category']) : 'Arsip Program';
+        $uploaderName = ! empty($validated['responsible_person']) ? trim($validated['responsible_person']) : $user->name;
         $document = ProgramDocument::create([
             'broadcast_program_id' => $validated['broadcast_program_id'] ?? null,
             'title' => $validated['title'],
             'doc_type' => $validated['doc_type'],
-            'category' => $validated['category'],
+            'category' => $categoryValue,
             'classification_code' => ! empty($validated['classification_code']) ? trim($validated['classification_code']) : 'PR.02.01',
             'security_classification' => $securityClass,
             'active_retention_years' => $activeYears,
             'inactive_retention_years' => $inactiveYears,
             'retention_until' => $retentionUntil,
-            'final_disposition' => $validated['final_disposition'] ?? 'dinilai_kembali',
+            'final_disposition' => $validated['final_disposition'] ?? 'permanen',
             'copyright_license' => ! empty($validated['copyright_license']) ? $validated['copyright_license'] : 'Hak Cipta LPP TVRI Stasiun Maluku',
             'file_path' => $filePath,
             'external_url' => $validated['external_url'] ?? null,
@@ -501,7 +585,7 @@ class ProgramEccController extends Controller
             'file_checksum' => $fileChecksum,
             'checksum_verified_at' => $fileChecksum ? now() : null,
             'uploaded_by' => $user->id,
-            'uploader_name' => $user->name,
+            'uploader_name' => $uploaderName,
             'notes' => $validated['notes'] ?? null,
         ]);
 
@@ -526,10 +610,10 @@ class ProgramEccController extends Controller
             'broadcast_program_id' => ['nullable', 'exists:broadcast_programs,id'],
             'title' => ['required', 'string', 'max:255'],
             'doc_type' => ['required', Rule::in(ProgramDocument::DOC_TYPES)],
-            'category' => ['required', Rule::in(ProgramDocument::CATEGORIES)],
+            'category' => ['required', 'string', 'max:120'],
             'external_url' => ['nullable', 'url', 'max:2048'],
-            'file' => ['nullable', 'file', 'max:51200'],
-            'notes' => ['nullable', 'string', 'max:2000'],
+            'file' => ['nullable', 'file', 'max:102400'],
+            'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
         $updateData = [
@@ -751,10 +835,18 @@ class ProgramEccController extends Controller
                 'avg_evaluation_score' => 0,
                 'total_reach' => 0,
                 'total_documents' => 0,
+                'total_video' => 0,
+                'total_foto' => 0,
+                'total_dokumen' => 0,
+                'total_arsip_program' => 0,
+                'recent_added' => 0,
                 'total_storage_bytes' => 0,
                 'stage_counts' => [],
                 'category_counts' => [],
+                'production_stats' => [],
                 'doc_type_counts' => [],
+                'growth_series' => ['labels' => [], 'data' => [], 'range_label' => 'Database Real-time'],
+                'contributor_stats' => [],
             ],
         ];
     }
@@ -790,6 +882,40 @@ class ProgramEccController extends Controller
             ? round($evaluations->avg(fn (ProgramEvaluation $e) => ($e->content_score + $e->technical_score) / 2), 1)
             : 0;
 
+        // Rentang 7 hari aktual untuk Grafik Pertumbuhan Arsip Program
+        $window = ArchivalCompliance::recentDateWindow(7);
+        $growthLabels = [];
+        $growthCounts = [];
+        foreach ($window['dates'] as $day) {
+            $growthLabels[] = $day['label'];
+            $progCount = $programs->filter(fn (BroadcastProgram $p) => ($p->created_at?->format('Y-m-d') ?? $p->target_air_date?->format('Y-m-d') ?? '9999-12-31') <= $day['key'])->count();
+            $docCount = $documents->filter(fn (ProgramDocument $d) => ($d->created_at?->format('Y-m-d') ?? '9999-12-31') <= $day['key'])->count();
+            $growthCounts[] = $progCount + $docCount;
+        }
+
+        // Statistik Produksi Program per Kategori (non-zero, atau fallback semua kategori)
+        $productionStats = array_filter($categoryCounts, fn ($c) => $c > 0);
+        if (empty($productionStats)) {
+            $productionStats = $categoryCounts;
+        }
+
+        // Statistik Kontribusi Produser & Tim Program
+        $contributorMap = [];
+        foreach ($programs as $p) {
+            $name = trim((string) ($p->producer_name ?: 'Tim Program TVRI Maluku'));
+            $contributorMap[$name] = ($contributorMap[$name] ?? 0) + 1;
+        }
+        foreach ($documents as $d) {
+            $name = trim((string) ($d->uploader_name ?: 'Tim Program TVRI Maluku'));
+            $contributorMap[$name] = ($contributorMap[$name] ?? 0) + 1;
+        }
+        arsort($contributorMap);
+        $contributorStats = array_slice($contributorMap, 0, 6, true);
+
+        $cutoff = now()->subDays(7);
+        $recentAdded = $programs->filter(fn (BroadcastProgram $p) => $p->created_at && $p->created_at->gte($cutoff))->count()
+            + $documents->filter(fn (ProgramDocument $d) => $d->created_at && $d->created_at->gte($cutoff))->count();
+
         return [
             'total_programs' => $programs->count(),
             'in_production' => $programs->whereIn('stage', ['pra_produksi', 'produksi', 'pasca_produksi'])->count(),
@@ -799,10 +925,22 @@ class ProgramEccController extends Controller
             'avg_evaluation_score' => $avgEval,
             'total_reach' => (int) $evaluations->sum('audience_reach'),
             'total_documents' => $documents->count(),
+            'total_video' => $documents->where('doc_type', 'video')->count(),
+            'total_foto' => $documents->where('doc_type', 'foto')->count(),
+            'total_dokumen' => $documents->where('doc_type', 'dokumen')->count(),
+            'total_arsip_program' => $programs->count() + $documents->count(),
+            'recent_added' => $recentAdded,
             'total_storage_bytes' => (int) $documents->sum('file_size'),
             'stage_counts' => $stageCounts,
             'category_counts' => $categoryCounts,
+            'production_stats' => $productionStats,
             'doc_type_counts' => $docTypeCounts,
+            'growth_series' => [
+                'labels' => $growthLabels,
+                'data' => $growthCounts,
+                'range_label' => $window['range_label'],
+            ],
+            'contributor_stats' => $contributorStats,
         ];
     }
 
