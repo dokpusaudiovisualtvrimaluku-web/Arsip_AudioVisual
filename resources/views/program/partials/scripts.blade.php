@@ -722,53 +722,113 @@
     function openProgramDocDetail(id) {
         const d = (ECC_STATE.documents || []).find(item => item.id === id);
         if (!d) return;
+        const parsed = parseProgramScheduleNotes(d.notes);
+        const m = parsed.meta || {};
         const setTxt = (elId, val) => { const el = document.getElementById(elId); if (el) el.textContent = val; };
-        setTxt('pdet-code', d.program_code || d.classification_code || `PRG-DOC-${d.id}`);
+
+        const nomorArsip = d.program_code || `PRG-DOC-${String(d.id).padStart(4, '0')}`;
+        const statusText = m['Status'] || (d.security_classification === 'biasa' || !d.security_classification ? 'Tersedia' : (d.security_classification_label || 'Terbatas'));
+        setTxt('pdet-code', nomorArsip);
+        setTxt('pdet-status-badge', statusText);
         setTxt('pdet-title', d.title || 'Detail Arsip Program');
-        setTxt('pdet-notes', d.notes || '-');
+        setTxt('pdet-notes', parsed.desc || '-');
+
+        const kwBox = document.getElementById('pdet-keywords');
+        if (kwBox) {
+            const kws = String(m['Kata Kunci'] || '').split(',').map(s => s.trim()).filter(Boolean);
+            kwBox.innerHTML = kws.length
+                ? kws.map(k => `<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold">#${esc(k)}</span>`).join('')
+                : '<span class="text-slate-400">-</span>';
+        }
 
         const previewBox = document.getElementById('pdet-preview-box');
+        const extLink = d.external_url || '';
+        const primaryUrl = d.file_path || d.url || extLink;
         if (previewBox) {
-            if (isProgramImageDoc(d) && d.url) {
-                previewBox.innerHTML = `<img src="${esc(d.url)}" alt="${esc(d.title)}" class="max-h-[340px] w-auto object-contain">`;
-            } else if (isProgramVideoDoc(d) && d.url) {
-                previewBox.innerHTML = `<video controls class="w-full max-h-[340px] bg-black"><source src="${esc(d.url)}"></video>`;
-            } else if (d.url) {
-                previewBox.innerHTML = `<div class="p-6 text-center space-y-2"><i class="fas fa-file-lines text-4xl text-amber-400"></i><div class="tvri-keep-white text-white font-bold text-xs">${esc(d.file_name || d.title)}</div><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer" class="tvri-keep-white inline-flex items-center gap-1.5 px-4 py-2 rounded bg-[#e50914] text-white font-bold text-xs"><i class="fas fa-external-link-alt"></i> Buka / Unduh Berkas</a></div>`;
+            if (isProgramImageDoc(d) && primaryUrl) {
+                previewBox.innerHTML = `<img src="${esc(primaryUrl)}" alt="${esc(d.title)}" class="max-h-[380px] w-full object-contain">`;
+            } else if (isProgramVideoDoc(d) && primaryUrl) {
+                previewBox.innerHTML = `<video controls class="w-full max-h-[380px] bg-black"><source src="${esc(primaryUrl)}"></video>`;
+            } else if (primaryUrl) {
+                previewBox.innerHTML = `<div class="p-8 text-center space-y-2"><i class="fas fa-file-lines text-5xl text-amber-400"></i><div class="tvri-keep-white text-white font-bold text-xs">${esc(d.file_name || d.title)}</div><a href="${esc(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="tvri-keep-white inline-flex items-center gap-1.5 px-4 py-2 rounded bg-[#e50914] text-white font-bold text-xs"><i class="fas fa-external-link-alt"></i> Buka / Unduh Berkas</a></div>`;
             } else {
-                previewBox.innerHTML = `<div class="p-6 text-center text-white/70 text-xs">Tidak ada berkas pratinjau.</div>`;
+                previewBox.innerHTML = `<div class="p-8 text-center text-white/70 text-xs">Tidak ada berkas pratinjau.</div>`;
             }
         }
 
-        const metaGrid = document.getElementById('pdet-meta-grid');
-        if (metaGrid) {
+        const extBanner = document.getElementById('pdet-ext-banner');
+        if (extBanner) {
+            if (extLink) {
+                extBanner.innerHTML = `<a href="${esc(extLink)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded bg-amber-400 hover:bg-amber-300 text-[#0b1f3a] font-bold text-xs shadow-sm"><i class="fas fa-external-link-alt"></i> Buka Tautan Media Eksternal</a>`;
+                extBanner.classList.remove('hidden');
+            } else {
+                extBanner.innerHTML = '';
+                extBanner.classList.add('hidden');
+            }
+        }
+
+        const metaTable = document.getElementById('pdet-meta-table');
+        if (metaTable) {
+            const paketName = getProgramDocPaketName(d);
+            const ext = getProgramDocExt(d);
+            const tglRekam = m['Tgl Rekam'] || (d.created_at || '').slice(0, 10) || '-';
+            const tglProd = m['Tgl Produksi'] || (d.created_at || '').slice(0, 10) || '-';
+            const tglTayang = m['Tgl Tayang'] || '-';
+            const produser = m['Produser'] || d.uploader_name || '-';
+            const kamEd = `${m['Kamerawan'] || '-'} / ${m['Editor'] || '-'}`;
+            const narLok = `${m['Narasumber'] || '-'} • ${m['Lokasi'] || '-'}`;
+            const durFmtRes = `${m['Durasi'] || '00:00'} • ${m['Format'] || ext} • ${m['Resolusi'] || '1920 × 1080'} (${formatBytes(d.file_size)})`;
+            const secLabel = d.security_classification_label || 'Biasa / Terbuka';
+            const secCls = (d.security_classification || 'biasa') === 'biasa' ? 'bg-emerald-600' : 'bg-[#e50914]';
+            const activeY = d.active_retention_years ?? 2;
+            const inactiveY = d.inactive_retention_years ?? 3;
+            const retUntil = d.retention_until || '-';
+            const retBadge = d.retention_status_label || 'Retensi Aktif';
+            const dispLabel = d.final_disposition_label || 'Permanen';
+            const copyright = d.copyright_license || 'Hak Cipta LPP TVRI Stasiun Maluku';
+            const shaText = d.file_checksum_short ? `<span class="font-mono text-[#0b1f3a]">${esc(d.file_checksum_short)}</span>` : '<span class="text-slate-400">Tautan eksternal / belum dihitung</span>';
+            const seksi = m['Seksi'] || 'Arsip Program';
+            const tautanHtml = extLink
+                ? `<a href="${esc(extLink)}" target="_blank" rel="noopener noreferrer" class="text-[#005aa9] hover:underline break-all"><i class="fas fa-external-link-alt mr-1"></i>${esc(extLink)}</a> <span class="text-slate-500">(${esc(seksi)})</span>`
+                : `<span class="text-slate-600">Penyimpanan Server (${esc(seksi)})</span>`;
+
             const rows = [
-                ['Paket / Program', getProgramDocPaketName(d)],
-                ['Kategori', d.category || '-'],
-                ['Jenis Media', (d.doc_type || '-').toUpperCase()],
-                ['Nama File & Ukuran', `${d.file_name || 'Tautan'} (${formatBytes(d.file_size)})`],
-                ['Kode Klasifikasi', d.classification_code || 'PR.02.01'],
-                ['Klasifikasi Keamanan', d.security_classification_label || 'Biasa / Terbuka'],
-                ['Nasib Akhir (JRA)', `${d.final_disposition_label || 'Dinilai Kembali'} (s/d ${d.retention_until || '-'})`],
-                ['Penanggung Jawab', d.uploader_name || '-'],
-                ['Tanggal Unggah', d.created_at || '-'],
-                ['Checksum SHA-256', d.file_checksum_short || 'Belum diverifikasi'],
+                ['1. Nomor Arsip', `<span class="font-mono font-semibold text-[#0b1f3a]">${esc(nomorArsip)}</span>`],
+                ['2. Kode Klasifikasi', `<span class="font-mono font-semibold text-[#0b1f3a]">${esc(d.classification_code || 'PR.02.01')}</span>`],
+                ['3. Judul Program', `<span class="font-semibold text-[#0b1f3a]">${esc(d.title || '-')}</span>`],
+                ['4. Kategori / Paket', esc(paketName)],
+                ['5. Tanggal Peliputan', esc(tglRekam)],
+                ['6. Tanggal Produksi', esc(tglProd)],
+                ['7. Tanggal Penayangan', esc(tglTayang)],
+                ['8. Nama Produser / PJ', esc(produser)],
+                ['9. Nama Kamerawan / Editor', esc(kamEd)],
+                ['10. Narasumber / Lokasi', esc(narLok)],
+                ['11. Durasi / Format / Resolusi', esc(durFmtRes)],
+                ['12. Klasifikasi Keamanan', `<span class="tvri-keep-white inline-block px-2 py-0.5 rounded ${secCls} text-white text-[10px] font-bold">${esc(secLabel)}</span>`],
+                ['13. Retensi JRA (Aktif/Inaktif)', `<div>${activeY} thn / ${inactiveY} thn (s/d ${esc(retUntil)})</div><span class="tvri-keep-white inline-block mt-1 px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">${esc(retBadge)}</span>`],
+                ['14. Nasib Akhir Arsip', `<span class="tvri-keep-white inline-block px-2 py-0.5 rounded bg-slate-600 text-white text-[10px] font-bold">${esc(dispLabel)}</span>`],
+                ['15. Hak Cipta / Lisensi', esc(copyright)],
+                ['16. Integritas SHA-256', shaText],
+                ['17. Folder & Status', `${esc('/' + paketName)} • ${esc(statusText)}`],
+                ['18. Tautan & Seksi', tautanHtml],
             ];
-            metaGrid.innerHTML = rows.map(([k, v]) => `
-                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                    <div class="text-[10px] font-bold uppercase text-slate-400">${esc(k)}</div>
-                    <div class="text-xs font-semibold text-[#0b1f3a] mt-0.5 break-all">${esc(v)}</div>
-                </div>
+
+            metaTable.innerHTML = rows.map(([label, val], idx) => `
+                <tr class="${idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}">
+                    <td class="px-3 py-1.5 font-bold text-[#0b1f3a] align-top w-[44%]">${label}</td>
+                    <td class="px-3 py-1.5 text-slate-700 align-top break-words">${val}</td>
+                </tr>
             `).join('');
         }
 
         const actEl = document.getElementById('pdet-actions');
         if (actEl) {
             let btns = '';
-            if (d.url) btns += `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer" class="tvri-keep-white px-3 py-1.5 rounded bg-[#0b1f3a] hover:bg-[#122d54] text-white font-bold text-xs"><i class="fas fa-download mr-1"></i> Buka / Unduh</a>`;
-            btns += `<button type="button" onclick="closeProgramDocDetail(); openEditDocumentModal(${d.id});" class="px-3 py-1.5 rounded border border-[#005aa9] text-[#005aa9] hover:bg-blue-50 font-bold text-xs"><i class="fas fa-pen mr-1"></i> Edit Arsip</button>`;
-            btns += `<button type="button" onclick="verifyProgramDocument(${d.id})" class="px-3 py-1.5 rounded border border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-bold text-xs"><i class="fas fa-fingerprint mr-1"></i> Verifikasi SHA-256</button>`;
-            btns += `<button type="button" onclick="closeProgramDocDetail(); deleteDocument(${d.id});" class="px-3 py-1.5 rounded border border-red-300 text-[#e50914] hover:bg-red-50 font-bold text-xs"><i class="fas fa-trash mr-1"></i> Hapus</button>`;
+            if (extLink) btns += `<a href="${esc(extLink)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded bg-amber-400 hover:bg-amber-300 text-[#0b1f3a] font-bold text-xs inline-flex items-center gap-1"><i class="fas fa-external-link-alt"></i> Buka Tautan Eksternal</a>`;
+            if (d.file_path || d.url) btns += `<a href="${esc(d.file_path || d.url)}" target="_blank" rel="noopener noreferrer" class="tvri-keep-white px-3 py-1.5 rounded bg-[#0b1f3a] hover:bg-[#122d54] text-white font-bold text-xs inline-flex items-center gap-1"><i class="fas fa-download"></i> Unduh Media</a>`;
+            btns += `<button type="button" onclick="closeProgramDocDetail(); openEditDocumentModal(${d.id});" class="px-3 py-1.5 rounded border border-[#005aa9] text-[#005aa9] hover:bg-blue-50 font-bold text-xs inline-flex items-center gap-1"><i class="fas fa-pen"></i> Edit Arsip</button>`;
+            btns += `<button type="button" onclick="verifyProgramDocument(${d.id})" class="px-3 py-1.5 rounded border border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-bold text-xs inline-flex items-center gap-1"><i class="fas fa-fingerprint"></i> Verifikasi SHA-256</button>`;
+            btns += `<button type="button" onclick="closeProgramDocDetail(); deleteDocument(${d.id});" class="px-3 py-1.5 rounded border border-red-300 text-[#e50914] hover:bg-red-50 font-bold text-xs inline-flex items-center gap-1"><i class="fas fa-trash"></i> Hapus Arsip</button>`;
             actEl.innerHTML = btns;
         }
 

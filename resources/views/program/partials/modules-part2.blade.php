@@ -591,24 +591,59 @@
     </div>
 </section>
 
-{{-- Modal: Detail & Preview Arsip Program --}}
-<div id="modal-program-doc-detail" class="hidden fixed inset-0 z-[130] bg-black/70 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden my-auto">
-        <div class="px-5 py-3.5 bg-[#0b1f3a] border-b border-slate-200 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-                <span id="pdet-code" class="tvri-keep-white font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-white/15 text-white">PR.02</span>
-                <h3 id="pdet-title" class="tvri-keep-white text-sm font-bold text-white truncate">Detail Arsip Program</h3>
+{{-- Modal: Detail & Preview Arsip Program (2-Kolom 18 Metadata Standar Seragam Berita) --}}
+<div id="modal-program-doc-detail" class="hidden fixed inset-0 z-[130] bg-black/70 backdrop-blur-sm items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-5xl shadow-2xl overflow-hidden my-auto">
+        <!-- Navy Header -->
+        <div class="px-5 py-3.5 bg-[#0b1f3a] flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                    <span id="pdet-code" class="tvri-keep-white font-mono text-[10.5px] font-bold px-2 py-0.5 rounded bg-[#e50914] text-white">PRG-2026-001</span>
+                    <span id="pdet-status-badge" class="text-[10.5px] font-bold px-2 py-0.5 rounded bg-white text-[#0b1f3a]">Tersedia</span>
+                </div>
+                <h3 id="pdet-title" class="tvri-keep-white text-base font-bold text-white leading-snug break-words">Detail Arsip Program</h3>
             </div>
-            <button type="button" onclick="closeProgramDocDetail()" class="tvri-keep-white text-white/80 hover:text-white px-2 py-1"><i class="fas fa-times"></i></button>
+            <button type="button" onclick="closeProgramDocDetail()" class="tvri-keep-white text-white/75 hover:text-white p-1.5 text-base"><i class="fas fa-times"></i></button>
         </div>
-        <div class="p-5 space-y-4 max-h-[82vh] overflow-y-auto text-xs bg-white">
-            <div id="pdet-preview-box" class="rounded-xl overflow-hidden bg-[#091a32] border border-slate-200 flex items-center justify-center min-h-[200px]"></div>
-            <div id="pdet-meta-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                <div class="text-[11px] font-bold text-[#0b1f3a] mb-1">Deskripsi &amp; Catatan Metadata</div>
-                <div id="pdet-notes" class="text-slate-700 whitespace-pre-line leading-relaxed">-</div>
+
+        <!-- 2-Column Body -->
+        <div class="p-5 bg-white max-h-[82vh] overflow-y-auto">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <!-- Left Column: Media Preview + Deskripsi & Kata Kunci -->
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="rounded-xl overflow-hidden bg-black border border-slate-200 shadow-sm">
+                        <div id="pdet-preview-box" class="bg-[#091a32] flex items-center justify-center min-h-[260px] max-h-[400px] overflow-hidden"></div>
+                        <div id="pdet-ext-banner" class="hidden bg-black px-4 py-2.5 text-center border-t border-white/10"></div>
+                    </div>
+
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-3">
+                        <div>
+                            <div class="font-bold text-[#0b1f3a] mb-1">Deskripsi Program</div>
+                            <div id="pdet-notes" class="text-slate-600 whitespace-pre-line leading-relaxed">-</div>
+                        </div>
+                        <div class="pt-2 border-t border-slate-200">
+                            <div class="font-bold text-[#0b1f3a] mb-1.5">Kata Kunci</div>
+                            <div id="pdet-keywords" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: 18 Metadata Standar Arsip + Action Buttons -->
+                <div class="lg:col-span-5 space-y-3">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-[#0b1f3a]">
+                        <i class="fas fa-circle-info text-[#e50914]"></i>
+                        <span>18 Metadata Standar Arsip</span>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-lg overflow-hidden">
+                        <table class="w-full text-[11.5px] border-collapse">
+                            <tbody id="pdet-meta-table" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+
+                    <div id="pdet-actions" class="flex flex-wrap items-center gap-2 pt-1"></div>
+                </div>
             </div>
-            <div id="pdet-actions" class="flex flex-wrap justify-end items-center gap-2 pt-3 border-t border-slate-200"></div>
         </div>
     </div>
 </div>
